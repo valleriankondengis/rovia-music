@@ -681,12 +681,7 @@ class MediaStoreAudioRepository(
     ): LocalAudioTrack {
         val releaseYear = metadata.releaseYear ?: track.releaseYear
         val hasEmbeddedReleaseMetadata = metadata.releaseDateSource != null
-        val metadataGenres = metadata.genre
-            ?.split(',', ';')
-            ?.map { it.trim() }
-            ?.filter { it.isNotBlank() }
-            ?.distinctBy { it.lowercase() }
-            .orEmpty()
+        val metadataGenres = GenreParser.parse(metadata.genre)
 
         return track.copy(
             albumArtist = track.albumArtist ?: metadata.albumArtist,
@@ -938,7 +933,7 @@ class MediaStoreAudioRepository(
         }
 
         return genresByAudioId.mapValues { (_, genreNames) ->
-            genreNames.values.toList()
+            GenreParser.parseAll(genreNames.values)
         }
     }
 

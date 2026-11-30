@@ -73,6 +73,7 @@ rovia/
 │   │       │               │   │   ├── AlbumParser.kt
 │   │       │               │   │   ├── ArtistCreditParser.kt
 │   │       │               │   │   ├── CatalogArtworkSelector.kt
+│   │       │               │   │   ├── GenreParser.kt
 │   │       │               │   │   ├── LocalAudioTrack.kt
 │   │       │               │   │   ├── MediaStoreAudioRepository.kt
 │   │       │               │   │   ├── MediaStoreCatalogSynchronizer.kt

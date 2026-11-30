@@ -56,6 +56,7 @@ import com.rovia.music.R
 import com.rovia.music.data.lyrics.EmbeddedLyricsReader
 import com.rovia.music.data.metadata.LoftyMetadata
 import com.rovia.music.data.metadata.LoftyMetadataReader
+import com.rovia.music.data.mediastore.GenreParser
 import com.rovia.music.data.mediastore.LocalAudioTrack
 import com.rovia.music.playback.PlaybackDecoderStore
 import kotlinx.coroutines.CancellationException
@@ -192,10 +193,7 @@ private fun applyLoftyMetadata(
         releaseDateSource = if (dateMatch != null) "EMBEDDED_DATE" else track.releaseDateSource,
         metadataDateEpochMillis = metadataDateEpochMillis,
         inferredDateEpochMillis = inferredDateEpochMillis,
-        genres = track.genres.ifEmpty {
-            lofty.genre?.split(',', ';')?.map { it.trim() }?.filter { it.isNotBlank() }
-                ?.distinctBy { it.lowercase() }.orEmpty()
-        },
+        genres = track.genres.ifEmpty { GenreParser.parse(lofty.genre) },
         trackNumber = lofty.trackNumber ?: track.trackNumber,
         trackTotal = lofty.trackTotal ?: track.trackTotal,
         discNumber = lofty.discNumber ?: track.discNumber,
@@ -297,12 +295,7 @@ private suspend fun readWithRetriever(
                     com.rovia.music.util.KotlinDateTime.yearStartEpochMillis(it)
                 }
         }
-        val embeddedGenre = value(MediaMetadataRetriever.METADATA_KEY_GENRE)
-            ?.split(',', ';')
-            ?.map { it.trim() }
-            ?.filter { it.isNotBlank() }
-            ?.distinctBy { it.lowercase() }
-            .orEmpty()
+        val embeddedGenre = GenreParser.parse(value(MediaMetadataRetriever.METADATA_KEY_GENRE))
         val coverSize = retriever.embeddedPicture?.let { bytes ->
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
