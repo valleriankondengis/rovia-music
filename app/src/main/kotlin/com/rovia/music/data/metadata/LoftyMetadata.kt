@@ -1,0 +1,163 @@
+package com.rovia.music.data.metadata
+
+import com.rovia.music.uniffi.LoftyMetadataChangesDto
+import com.rovia.music.uniffi.LoftyMetadataDto
+
+/**
+ * Tag and audio properties read through lofty (Rust).
+ *
+ * This is the primary source for TrackInfo enrichment. The values are
+ * in-memory only: nothing here writes to the Room database.
+ */
+data class LoftyMetadata(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val genre: String? = null,
+    val trackNumber: Int? = null,
+    val trackTotal: Int? = null,
+    val discNumber: Int? = null,
+    val discTotal: Int? = null,
+    val yearText: String? = null,
+    val recordingDate: String? = null,
+    val releaseDate: String? = null,
+    val originalReleaseDate: String? = null,
+    val composer: String? = null,
+    val writer: String? = null,
+    val lyricist: String? = null,
+    val isrc: String? = null,
+    val barcode: String? = null,
+    val catalogNumber: String? = null,
+    val label: String? = null,
+    val publisher: String? = null,
+    val copyright: String? = null,
+    val comment: String? = null,
+    val encoderSoftware: String? = null,
+    val lyrics: String? = null,
+    val unsyncLyrics: String? = null,
+    val releaseType: String? = null,
+    val durationUs: Long = 0L,
+    val sampleRateHz: Int? = null,
+    val bitDepth: Int? = null,
+    val audioBitrateBps: Int? = null,
+    val overallBitrateBps: Int? = null,
+    val channels: Int? = null,
+    val fileType: String? = null,
+    val hasCover: Boolean = false,
+    val coverWidth: Int? = null,
+    val coverHeight: Int? = null,
+    val coverMime: String? = null,
+    val items: List<Pair<String, String>> = emptyList(),
+    val compilation: Boolean? = null,
+) {
+    /** Explicit release type from the file, when present. */
+    val explicitReleaseType: String?
+        get() = releaseType?.trim()?.takeIf(String::isNotBlank)
+
+    /** Raw LRC text, kept as-is for embedding. Never rebuild it from parsed lyrics. */
+    val rawLyrics: String?
+        get() = lyrics ?: unsyncLyrics
+}
+
+/** One nullable field per editable tag. Null leaves the field untouched. */
+data class LoftyMetadataChanges(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val genre: String? = null,
+    val trackNumber: Int? = null,
+    val trackTotal: Int? = null,
+    val discNumber: Int? = null,
+    val discTotal: Int? = null,
+    val recordingDate: String? = null,
+    val composer: String? = null,
+    val writer: String? = null,
+    val lyricist: String? = null,
+    val isrc: String? = null,
+    val barcode: String? = null,
+    val catalogNumber: String? = null,
+    val label: String? = null,
+    val publisher: String? = null,
+    val copyright: String? = null,
+    val comment: String? = null,
+    val lyrics: String? = null,
+    val releaseType: String? = null,
+    val releaseDate: String? = null,
+    val coverData: ByteArray? = null,
+    val compilation: Boolean? = null,
+    val originalReleaseDate: String? = null,
+) {
+    fun toDto(): LoftyMetadataChangesDto = LoftyMetadataChangesDto(
+        title = title,
+        artist = artist,
+        album = album,
+        albumArtist = albumArtist,
+        genre = genre,
+        trackNumber = trackNumber?.toUInt(),
+        trackTotal = trackTotal?.toUInt(),
+        discNumber = discNumber?.toUInt(),
+        discTotal = discTotal?.toUInt(),
+        recordingDate = recordingDate,
+        composer = composer,
+        writer = writer,
+        lyricist = lyricist,
+        isrc = isrc,
+        barcode = barcode,
+        catalogNumber = catalogNumber,
+        label = label,
+        publisher = publisher,
+        copyright = copyright,
+        comment = comment,
+        lyrics = lyrics,
+        releaseType = releaseType,
+        releaseDate = releaseDate,
+        coverData = coverData,
+        compilation = compilation,
+        originalReleaseDate = originalReleaseDate,
+    )
+}
+
+fun LoftyMetadataDto.toLoftyMetadata(): LoftyMetadata = LoftyMetadata(
+    title = title,
+    artist = artist,
+    album = album,
+    albumArtist = albumArtist,
+    genre = genre,
+    trackNumber = trackNumber?.toInt(),
+    trackTotal = trackTotal?.toInt(),
+    discNumber = discNumber?.toInt(),
+    discTotal = discTotal?.toInt(),
+    yearText = yearText,
+    recordingDate = recordingDate,
+    releaseDate = releaseDate,
+    originalReleaseDate = originalReleaseDate,
+    composer = composer,
+    writer = writer,
+    lyricist = lyricist,
+    isrc = isrc,
+    barcode = barcode,
+    catalogNumber = catalogNumber,
+    label = label,
+    publisher = publisher,
+    copyright = copyright,
+    comment = comment,
+    encoderSoftware = encoderSoftware,
+    lyrics = lyrics,
+    unsyncLyrics = unsyncLyrics,
+    releaseType = releaseType,
+    durationUs = durationUs.toLong(),
+    sampleRateHz = sampleRateHz?.toInt(),
+    bitDepth = bitDepth?.toInt(),
+    audioBitrateBps = audioBitrateBps?.toInt(),
+    overallBitrateBps = overallBitrateBps?.toInt(),
+    channels = channels?.toInt(),
+    fileType = fileType,
+    hasCover = hasCover,
+    coverWidth = coverWidth?.toInt(),
+    coverHeight = coverHeight?.toInt(),
+    coverMime = coverMime,
+    items = items.map { it.key to it.value },
+    compilation = compilation,
+)

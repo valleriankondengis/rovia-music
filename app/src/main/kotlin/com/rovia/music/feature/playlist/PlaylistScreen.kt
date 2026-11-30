@@ -480,7 +480,7 @@ fun PlaylistScreen(
         )
     }
 
-    TrackInfoSheetHost(trackInfoState)
+    TrackInfoSheetHost(trackInfoState, onStopPlayback = playbackController::stopPlayback)
 }
 
 /**

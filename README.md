@@ -5,7 +5,7 @@ Rovia Music is a lightweight, native Kotlin, Jetpack Compose and Rust Android mu
 ## Requirements
 
 - [Eclipse Temurin JDK 25 LTS](https://adoptium.net/temurin/releases/?version=25)
-- Android SDK Platform 37.1
+- Android SDK Platform 37.2
 - [Rust](https://rustup.rs/) (stable toolchain via rustup)
 - Git
 
@@ -45,7 +45,7 @@ cargo install cargo-ndk --locked
 
 Configure the Android SDK and its environment variables by following the [official Android command-line tools documentation](https://developer.android.com/tools).
 
-Install Android SDK Platform 37.1 and the SDK tools required by the project. Compose UI `1.13.0-beta02` requires compiling against Android API 37.1 or later. The project uses API 37.1 for compilation while retaining target SDK 37.
+Install Android SDK Platform 37.2 and the SDK tools required by the project. Compose UI `1.13.0-beta02` requires compiling against Android API 37.2 or later. The project uses API 37.2 for compilation while retaining target SDK 37.
 
 ### 4. Verify the Build Toolchain
 
@@ -102,7 +102,7 @@ app/build/outputs/apk/debug/app-debug.apk
 | JDK | 25 LTS |
 | Rust toolchain | stable via rustup, target `aarch64-linux-android` |
 | NDK | 30.0.16248370 |
-| Compile SDK | 37.1 (`compileSdk = 37`, `compileSdkMinor = 1`) |
+| Compile SDK | 37.2 (`compileSdk = 37`, `compileSdkMinor = 2`) |
 | Minimum SDK | 33 |
 | Target SDK | 37 |
 | Application ID | `com.rovia.music` |

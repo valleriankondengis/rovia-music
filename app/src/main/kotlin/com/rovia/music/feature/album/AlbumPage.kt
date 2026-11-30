@@ -403,7 +403,7 @@ fun AlbumPage(
         }
     }
 
-    TrackInfoSheetHost(trackInfoState)
+    TrackInfoSheetHost(trackInfoState, onStopPlayback = playbackController::stopPlayback)
 
     if (userLibraryMenu != null) {
         UserLibraryMenuDialogHost(userLibraryMenu)

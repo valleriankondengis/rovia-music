@@ -679,6 +679,18 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_rovia_uniffi_checksum_func_dap_output_supported(
     ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_symphonia_version(
+    ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_lofty_edit_metadata(
+    ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_lofty_read_cover(
+    ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_lofty_read_metadata(
+    ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_lofty_read_metadata_from_path(
+    ): Int
+    external fun uniffi_rovia_uniffi_checksum_func_lofty_supported(
+    ): Int
     external fun uniffi_rovia_uniffi_checksum_method_usbdirectsession_dac_volume(
     ): Int
     external fun uniffi_rovia_uniffi_checksum_method_usbdirectsession_is_connected(
@@ -821,6 +833,18 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_rovia_uniffi_fn_func_dap_output_supported(`deviceId`: Int,uniffi_out_err: UniffiRustCallStatus,
     ): Byte
+    external fun uniffi_rovia_uniffi_fn_func_symphonia_version(uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rovia_uniffi_fn_func_lofty_edit_metadata(`tempPath`: RustBuffer.ByValue,`changes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rovia_uniffi_fn_func_lofty_read_cover(`fileDescriptor`: Int,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rovia_uniffi_fn_func_lofty_read_metadata(`fileDescriptor`: Int,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rovia_uniffi_fn_func_lofty_read_metadata_from_path(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): RustBuffer.ByValue
+    external fun uniffi_rovia_uniffi_fn_func_lofty_supported(`extension`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus,
+    ): Byte
     external fun ffi_rovia_uniffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus,
     ): RustBuffer.ByValue
     external fun ffi_rovia_uniffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus,
@@ -941,6 +965,24 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_rovia_uniffi_checksum_func_dap_output_supported() and 0xFFFF) != 42097) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_symphonia_version() and 0xFFFF) != 50095) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_lofty_edit_metadata() and 0xFFFF) != 58471) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_lofty_read_cover() and 0xFFFF) != 30879) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_lofty_read_metadata() and 0xFFFF) != 59312) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_lofty_read_metadata_from_path() and 0xFFFF) != 53762) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_rovia_uniffi_checksum_func_lofty_supported() and 0xFFFF) != 46439) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_rovia_uniffi_checksum_method_usbdirectsession_dac_volume() and 0xFFFF) != 10373) {
@@ -2576,6 +2618,433 @@ public object FfiConverterTypeDacVolumeDto: FfiConverterRustBuffer<DacVolumeDto>
 
 
 
+/**
+ * One field per editable tag. `None` leaves the field untouched.
+ */
+data class LoftyMetadataChangesDto (
+    val `title`: kotlin.String?
+    ,
+    val `artist`: kotlin.String?
+    ,
+    val `album`: kotlin.String?
+    ,
+    val `albumArtist`: kotlin.String?
+    ,
+    val `genre`: kotlin.String?
+    ,
+    val `trackNumber`: kotlin.UInt?
+    ,
+    val `trackTotal`: kotlin.UInt?
+    ,
+    val `discNumber`: kotlin.UInt?
+    ,
+    val `discTotal`: kotlin.UInt?
+    ,
+    val `recordingDate`: kotlin.String?
+    ,
+    val `composer`: kotlin.String?
+    ,
+    val `writer`: kotlin.String?
+    ,
+    val `lyricist`: kotlin.String?
+    ,
+    val `isrc`: kotlin.String?
+    ,
+    val `barcode`: kotlin.String?
+    ,
+    val `catalogNumber`: kotlin.String?
+    ,
+    val `label`: kotlin.String?
+    ,
+    val `publisher`: kotlin.String?
+    ,
+    val `copyright`: kotlin.String?
+    ,
+    val `comment`: kotlin.String?
+    ,
+    val `lyrics`: kotlin.String?
+    ,
+    val `releaseType`: kotlin.String?
+    ,
+    val `releaseDate`: kotlin.String?
+    ,
+    val `coverData`: kotlin.ByteArray?
+    ,
+    val `compilation`: kotlin.Boolean?
+    ,
+    val `originalReleaseDate`: kotlin.String?
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLoftyMetadataChangesDto: FfiConverterRustBuffer<LoftyMetadataChangesDto> {
+    override fun read(buf: ByteBuffer): LoftyMetadataChangesDto {
+        return LoftyMetadataChangesDto(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalByteArray.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LoftyMetadataChangesDto) = (
+            FfiConverterOptionalString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`album`) +
+            FfiConverterOptionalString.allocationSize(value.`albumArtist`) +
+            FfiConverterOptionalString.allocationSize(value.`genre`) +
+            FfiConverterOptionalUInt.allocationSize(value.`trackNumber`) +
+            FfiConverterOptionalUInt.allocationSize(value.`trackTotal`) +
+            FfiConverterOptionalUInt.allocationSize(value.`discNumber`) +
+            FfiConverterOptionalUInt.allocationSize(value.`discTotal`) +
+            FfiConverterOptionalString.allocationSize(value.`recordingDate`) +
+            FfiConverterOptionalString.allocationSize(value.`composer`) +
+            FfiConverterOptionalString.allocationSize(value.`writer`) +
+            FfiConverterOptionalString.allocationSize(value.`lyricist`) +
+            FfiConverterOptionalString.allocationSize(value.`isrc`) +
+            FfiConverterOptionalString.allocationSize(value.`barcode`) +
+            FfiConverterOptionalString.allocationSize(value.`catalogNumber`) +
+            FfiConverterOptionalString.allocationSize(value.`label`) +
+            FfiConverterOptionalString.allocationSize(value.`publisher`) +
+            FfiConverterOptionalString.allocationSize(value.`copyright`) +
+            FfiConverterOptionalString.allocationSize(value.`comment`) +
+            FfiConverterOptionalString.allocationSize(value.`lyrics`) +
+            FfiConverterOptionalString.allocationSize(value.`releaseType`) +
+            FfiConverterOptionalString.allocationSize(value.`releaseDate`) +
+            FfiConverterOptionalByteArray.allocationSize(value.`coverData`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`compilation`) +
+            FfiConverterOptionalString.allocationSize(value.`originalReleaseDate`)
+    )
+
+    override fun write(value: LoftyMetadataChangesDto, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`album`, buf)
+            FfiConverterOptionalString.write(value.`albumArtist`, buf)
+            FfiConverterOptionalString.write(value.`genre`, buf)
+            FfiConverterOptionalUInt.write(value.`trackNumber`, buf)
+            FfiConverterOptionalUInt.write(value.`trackTotal`, buf)
+            FfiConverterOptionalUInt.write(value.`discNumber`, buf)
+            FfiConverterOptionalUInt.write(value.`discTotal`, buf)
+            FfiConverterOptionalString.write(value.`recordingDate`, buf)
+            FfiConverterOptionalString.write(value.`composer`, buf)
+            FfiConverterOptionalString.write(value.`writer`, buf)
+            FfiConverterOptionalString.write(value.`lyricist`, buf)
+            FfiConverterOptionalString.write(value.`isrc`, buf)
+            FfiConverterOptionalString.write(value.`barcode`, buf)
+            FfiConverterOptionalString.write(value.`catalogNumber`, buf)
+            FfiConverterOptionalString.write(value.`label`, buf)
+            FfiConverterOptionalString.write(value.`publisher`, buf)
+            FfiConverterOptionalString.write(value.`copyright`, buf)
+            FfiConverterOptionalString.write(value.`comment`, buf)
+            FfiConverterOptionalString.write(value.`lyrics`, buf)
+            FfiConverterOptionalString.write(value.`releaseType`, buf)
+            FfiConverterOptionalString.write(value.`releaseDate`, buf)
+            FfiConverterOptionalByteArray.write(value.`coverData`, buf)
+            FfiConverterOptionalBoolean.write(value.`compilation`, buf)
+            FfiConverterOptionalString.write(value.`originalReleaseDate`, buf)
+    }
+}
+
+
+
+data class LoftyMetadataDto (
+    val `title`: kotlin.String?
+    ,
+    val `artist`: kotlin.String?
+    ,
+    val `album`: kotlin.String?
+    ,
+    val `albumArtist`: kotlin.String?
+    ,
+    val `genre`: kotlin.String?
+    ,
+    val `trackNumber`: kotlin.UInt?
+    ,
+    val `trackTotal`: kotlin.UInt?
+    ,
+    val `discNumber`: kotlin.UInt?
+    ,
+    val `discTotal`: kotlin.UInt?
+    ,
+    val `yearText`: kotlin.String?
+    ,
+    val `recordingDate`: kotlin.String?
+    ,
+    val `releaseDate`: kotlin.String?
+    ,
+    val `originalReleaseDate`: kotlin.String?
+    ,
+    val `composer`: kotlin.String?
+    ,
+    val `writer`: kotlin.String?
+    ,
+    val `lyricist`: kotlin.String?
+    ,
+    val `isrc`: kotlin.String?
+    ,
+    val `barcode`: kotlin.String?
+    ,
+    val `catalogNumber`: kotlin.String?
+    ,
+    val `label`: kotlin.String?
+    ,
+    val `publisher`: kotlin.String?
+    ,
+    val `copyright`: kotlin.String?
+    ,
+    val `comment`: kotlin.String?
+    ,
+    val `encoderSoftware`: kotlin.String?
+    ,
+    val `lyrics`: kotlin.String?
+    ,
+    val `unsyncLyrics`: kotlin.String?
+    ,
+    val `releaseType`: kotlin.String?
+    ,
+    val `durationUs`: kotlin.ULong
+    ,
+    val `sampleRateHz`: kotlin.UInt?
+    ,
+    val `bitDepth`: kotlin.UInt?
+    ,
+    val `audioBitrateBps`: kotlin.UInt?
+    ,
+    val `overallBitrateBps`: kotlin.UInt?
+    ,
+    val `channels`: kotlin.UInt?
+    ,
+    val `fileType`: kotlin.String
+    ,
+    val `hasCover`: kotlin.Boolean
+    ,
+    val `coverWidth`: kotlin.UInt?
+    ,
+    val `coverHeight`: kotlin.UInt?
+    ,
+    val `coverMime`: kotlin.String?
+    ,
+    val `items`: List<LoftyTagItemDto>
+    ,
+    val `compilation`: kotlin.Boolean?
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLoftyMetadataDto: FfiConverterRustBuffer<LoftyMetadataDto> {
+    override fun read(buf: ByteBuffer): LoftyMetadataDto {
+        return LoftyMetadataDto(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeLoftyTagItemDto.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LoftyMetadataDto) = (
+            FfiConverterOptionalString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`album`) +
+            FfiConverterOptionalString.allocationSize(value.`albumArtist`) +
+            FfiConverterOptionalString.allocationSize(value.`genre`) +
+            FfiConverterOptionalUInt.allocationSize(value.`trackNumber`) +
+            FfiConverterOptionalUInt.allocationSize(value.`trackTotal`) +
+            FfiConverterOptionalUInt.allocationSize(value.`discNumber`) +
+            FfiConverterOptionalUInt.allocationSize(value.`discTotal`) +
+            FfiConverterOptionalString.allocationSize(value.`yearText`) +
+            FfiConverterOptionalString.allocationSize(value.`recordingDate`) +
+            FfiConverterOptionalString.allocationSize(value.`releaseDate`) +
+            FfiConverterOptionalString.allocationSize(value.`originalReleaseDate`) +
+            FfiConverterOptionalString.allocationSize(value.`composer`) +
+            FfiConverterOptionalString.allocationSize(value.`writer`) +
+            FfiConverterOptionalString.allocationSize(value.`lyricist`) +
+            FfiConverterOptionalString.allocationSize(value.`isrc`) +
+            FfiConverterOptionalString.allocationSize(value.`barcode`) +
+            FfiConverterOptionalString.allocationSize(value.`catalogNumber`) +
+            FfiConverterOptionalString.allocationSize(value.`label`) +
+            FfiConverterOptionalString.allocationSize(value.`publisher`) +
+            FfiConverterOptionalString.allocationSize(value.`copyright`) +
+            FfiConverterOptionalString.allocationSize(value.`comment`) +
+            FfiConverterOptionalString.allocationSize(value.`encoderSoftware`) +
+            FfiConverterOptionalString.allocationSize(value.`lyrics`) +
+            FfiConverterOptionalString.allocationSize(value.`unsyncLyrics`) +
+            FfiConverterOptionalString.allocationSize(value.`releaseType`) +
+            FfiConverterULong.allocationSize(value.`durationUs`) +
+            FfiConverterOptionalUInt.allocationSize(value.`sampleRateHz`) +
+            FfiConverterOptionalUInt.allocationSize(value.`bitDepth`) +
+            FfiConverterOptionalUInt.allocationSize(value.`audioBitrateBps`) +
+            FfiConverterOptionalUInt.allocationSize(value.`overallBitrateBps`) +
+            FfiConverterOptionalUInt.allocationSize(value.`channels`) +
+            FfiConverterString.allocationSize(value.`fileType`) +
+            FfiConverterBoolean.allocationSize(value.`hasCover`) +
+            FfiConverterOptionalUInt.allocationSize(value.`coverWidth`) +
+            FfiConverterOptionalUInt.allocationSize(value.`coverHeight`) +
+            FfiConverterOptionalString.allocationSize(value.`coverMime`) +
+            FfiConverterSequenceTypeLoftyTagItemDto.allocationSize(value.`items`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`compilation`)
+    )
+
+    override fun write(value: LoftyMetadataDto, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`album`, buf)
+            FfiConverterOptionalString.write(value.`albumArtist`, buf)
+            FfiConverterOptionalString.write(value.`genre`, buf)
+            FfiConverterOptionalUInt.write(value.`trackNumber`, buf)
+            FfiConverterOptionalUInt.write(value.`trackTotal`, buf)
+            FfiConverterOptionalUInt.write(value.`discNumber`, buf)
+            FfiConverterOptionalUInt.write(value.`discTotal`, buf)
+            FfiConverterOptionalString.write(value.`yearText`, buf)
+            FfiConverterOptionalString.write(value.`recordingDate`, buf)
+            FfiConverterOptionalString.write(value.`releaseDate`, buf)
+            FfiConverterOptionalString.write(value.`originalReleaseDate`, buf)
+            FfiConverterOptionalString.write(value.`composer`, buf)
+            FfiConverterOptionalString.write(value.`writer`, buf)
+            FfiConverterOptionalString.write(value.`lyricist`, buf)
+            FfiConverterOptionalString.write(value.`isrc`, buf)
+            FfiConverterOptionalString.write(value.`barcode`, buf)
+            FfiConverterOptionalString.write(value.`catalogNumber`, buf)
+            FfiConverterOptionalString.write(value.`label`, buf)
+            FfiConverterOptionalString.write(value.`publisher`, buf)
+            FfiConverterOptionalString.write(value.`copyright`, buf)
+            FfiConverterOptionalString.write(value.`comment`, buf)
+            FfiConverterOptionalString.write(value.`encoderSoftware`, buf)
+            FfiConverterOptionalString.write(value.`lyrics`, buf)
+            FfiConverterOptionalString.write(value.`unsyncLyrics`, buf)
+            FfiConverterOptionalString.write(value.`releaseType`, buf)
+            FfiConverterULong.write(value.`durationUs`, buf)
+            FfiConverterOptionalUInt.write(value.`sampleRateHz`, buf)
+            FfiConverterOptionalUInt.write(value.`bitDepth`, buf)
+            FfiConverterOptionalUInt.write(value.`audioBitrateBps`, buf)
+            FfiConverterOptionalUInt.write(value.`overallBitrateBps`, buf)
+            FfiConverterOptionalUInt.write(value.`channels`, buf)
+            FfiConverterString.write(value.`fileType`, buf)
+            FfiConverterBoolean.write(value.`hasCover`, buf)
+            FfiConverterOptionalUInt.write(value.`coverWidth`, buf)
+            FfiConverterOptionalUInt.write(value.`coverHeight`, buf)
+            FfiConverterOptionalString.write(value.`coverMime`, buf)
+            FfiConverterSequenceTypeLoftyTagItemDto.write(value.`items`, buf)
+            FfiConverterOptionalBoolean.write(value.`compilation`, buf)
+    }
+}
+
+
+
+data class LoftyTagItemDto (
+    val `key`: kotlin.String
+    ,
+    val `value`: kotlin.String
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLoftyTagItemDto: FfiConverterRustBuffer<LoftyTagItemDto> {
+    override fun read(buf: ByteBuffer): LoftyTagItemDto {
+        return LoftyTagItemDto(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LoftyTagItemDto) = (
+            FfiConverterString.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: LoftyTagItemDto, buf: ByteBuffer) {
+            FfiConverterString.write(value.`key`, buf)
+            FfiConverterString.write(value.`value`, buf)
+    }
+}
+
+
+
 data class PcmBlockDto (
     val `data`: kotlin.ByteArray
     ,
@@ -3011,6 +3480,162 @@ public object FfiConverterTypeDirectUsbError : FfiConverterRustBuffer<DirectUsbE
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLoftyTagItemDto: FfiConverterRustBuffer<List<LoftyTagItemDto>> {
+    override fun read(buf: ByteBuffer): List<LoftyTagItemDto> {
+        val len = buf.getInt()
+        return List<LoftyTagItemDto>(len) {
+            FfiConverterTypeLoftyTagItemDto.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LoftyTagItemDto>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLoftyTagItemDto.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LoftyTagItemDto>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLoftyTagItemDto.write(it, buf)
+        }
+    }
 } fun `dapOutputSupported`(`deviceId`: kotlin.Int): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     uniffiRustCall() { _status ->
@@ -3018,6 +3643,79 @@ public object FfiConverterTypeDirectUsbError : FfiConverterRustBuffer<DirectUsbE
 
 
         FfiConverterInt.lower(`deviceId`),_status)
+}
+    )
+    }
+
+
+        /**
+         * Symphonia version from the pinned Git revision, e.g. "0.6.1".
+         */ fun `symphoniaVersion`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_symphonia_version(
+
+        _status)
+}
+    )
+    }
+
+
+    @Throws(DirectUsbException::class) fun `loftyEditMetadata`(`tempPath`: kotlin.String, `changes`: LoftyMetadataChangesDto): LoftyMetadataDto {
+            return FfiConverterTypeLoftyMetadataDto.lift(
+    uniffiRustCallWithError(DirectUsbException) { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_lofty_edit_metadata(
+
+
+        FfiConverterString.lower(`tempPath`),
+        FfiConverterTypeLoftyMetadataChangesDto.lower(`changes`),_status)
+}
+    )
+    }
+
+
+    @Throws(DirectUsbException::class) fun `loftyReadCover`(`fileDescriptor`: kotlin.Int): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    uniffiRustCallWithError(DirectUsbException) { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_lofty_read_cover(
+
+
+        FfiConverterInt.lower(`fileDescriptor`),_status)
+}
+    )
+    }
+
+
+    @Throws(DirectUsbException::class) fun `loftyReadMetadata`(`fileDescriptor`: kotlin.Int): LoftyMetadataDto {
+            return FfiConverterTypeLoftyMetadataDto.lift(
+    uniffiRustCallWithError(DirectUsbException) { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_lofty_read_metadata(
+
+
+        FfiConverterInt.lower(`fileDescriptor`),_status)
+}
+    )
+    }
+
+
+    @Throws(DirectUsbException::class) fun `loftyReadMetadataFromPath`(`path`: kotlin.String): LoftyMetadataDto {
+            return FfiConverterTypeLoftyMetadataDto.lift(
+    uniffiRustCallWithError(DirectUsbException) { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_lofty_read_metadata_from_path(
+
+
+        FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+
+ fun `loftySupported`(`extension`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_rovia_uniffi_fn_func_lofty_supported(
+
+
+        FfiConverterString.lower(`extension`),_status)
 }
     )
     }

@@ -1,5 +1,5 @@
 [workspace]
-members = ["decoder", "direct-usb", "uniffi"]
+members = ["decoder", "direct-usb", "lofty", "uniffi"]
 resolver = "3"
 
 [workspace.package]
@@ -10,3 +10,4 @@ publish = false
 [workspace.dependencies]
 uniffi = { version = "=0.32.2", default-features = false }
 thiserror = "2.0"
+lofty = "=0.25.5"

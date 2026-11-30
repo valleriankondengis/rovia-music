@@ -102,7 +102,8 @@ import com.rovia.music.ui.components.LyricLinePreview
 import com.rovia.music.ui.components.SyncedLyrics
 import com.rovia.music.ui.components.AudioPipelineBottomSheet
 import com.rovia.music.ui.components.WavySeekBar
-import com.rovia.music.ui.components.TrackInfoBottomSheet
+import com.rovia.music.ui.components.TrackInfoSheetHost
+import com.rovia.music.ui.components.rememberTrackInfoState
 import com.rovia.music.ui.components.AddToPlaylistDialog
 import com.rovia.music.ui.components.TrackMenu
 import com.rovia.music.ui.theme.ArtworkContentTheme
@@ -204,29 +205,10 @@ fun PlayerScreen(
                 ?.track
     }
 
-    var selectedTrackInfo by remember {
-        mutableStateOf<LocalAudioTrack?>(null)
-    }
-    var showTrackInfoSheet by remember {
-        mutableStateOf(false)
-    }
+    val trackInfoState = rememberTrackInfoState()
 
     var playlistPickerTrack by remember {
         mutableStateOf<LocalAudioTrack?>(null)
-    }
-
-    LaunchedEffect(showTrackInfoSheet, selectedTrackInfo?.uri) {
-        val track = selectedTrackInfo
-            ?.takeIf { showTrackInfoSheet }
-            ?: return@LaunchedEffect
-
-        selectedTrackInfo = try {
-            audioRepository.loadTrackMetadata(track)
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            track
-        }
     }
 
     var showPipelineSheet by rememberSaveable {
@@ -569,8 +551,7 @@ fun PlayerScreen(
                         enabled = currentQueueTrack != null,
                         onTrackInfoClick = {
                             currentQueueTrack?.let { track ->
-                                selectedTrackInfo = track
-                                showTrackInfoSheet = true
+                                trackInfoState.show(track)
                             }
                         },
                         track = currentQueueTrack,
@@ -1092,17 +1073,10 @@ fun PlayerScreen(
                     )
                 }
 
-                if (showTrackInfoSheet) {
-                    selectedTrackInfo?.let { track ->
-                        TrackInfoBottomSheet(
-                            track = track,
-                            onDismissRequest = {
-                                showTrackInfoSheet = false
-                                selectedTrackInfo = null
-                            },
-                        )
-                    }
-                }
+                TrackInfoSheetHost(
+                    trackInfoState,
+                    onStopPlayback = playbackController::stopPlayback,
+                )
 
                 playlistPickerTrack?.let { track ->
                     AddToPlaylistDialog(

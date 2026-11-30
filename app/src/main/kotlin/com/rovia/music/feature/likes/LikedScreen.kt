@@ -312,7 +312,7 @@ fun LikedScreen(
         }
     }
 
-    TrackInfoSheetHost(trackInfoState)
+    TrackInfoSheetHost(trackInfoState, onStopPlayback = playbackController::stopPlayback)
 
     pickerTrack?.let { track ->
         AddToPlaylistDialog(

@@ -47,7 +47,7 @@ android {
     namespace = "com.rovia.music"
 
     compileSdk = 37
-    compileSdkMinor = 1
+    compileSdkMinor = 2
 
     sourceSets {
         named("main") {

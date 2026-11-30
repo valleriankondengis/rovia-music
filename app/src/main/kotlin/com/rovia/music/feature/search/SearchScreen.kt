@@ -323,7 +323,7 @@ fun SearchScreen(
             onAddToPlaylistClick = userLibraryMenu?.onShowPlaylistPicker
         )
 
-        TrackInfoSheetHost(trackInfoState)
+        TrackInfoSheetHost(trackInfoState, onStopPlayback = playbackController::stopPlayback)
 
         if (userLibraryMenu != null) {
             UserLibraryMenuDialogHost(userLibraryMenu)

@@ -798,7 +798,7 @@ fun Navigation(appContainer: AppContainer) {
                         }
                     },
                 )
-                TrackInfoSheetHost(trackInfoState)
+                TrackInfoSheetHost(trackInfoState, onStopPlayback = appContainer.playbackController::stopPlayback)
             }
         }
 

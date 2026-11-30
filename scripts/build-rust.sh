@@ -88,6 +88,11 @@ compute_input_hash() {
         find rust -path rust/target -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'uniffi.toml' \) -print | LC_ALL=C sort
         printf '%s\n' "rust/Cargo.lock"
         printf '%s\n' "scripts/build-rust.sh"
+        # The generated bindings are an input too: extracting a zip restores
+        # the stale checked-in copy, which must invalidate the stamp.
+        if [[ -f "$GENERATED_BINDINGS" ]]; then
+            printf '%s\n' "$GENERATED_BINDINGS"
+        fi
     } | while IFS= read -r entry; do
         $hasher "$entry"
     done | $hasher | awk '{print $1}'
@@ -167,5 +172,9 @@ if [[ ! -f "$ROOT_DIR/app/src/main/jniLibs/arm64-v8a/librovia_uniffi.so" ]]; the
 fi
 
 mkdir -p rust/target
+# Recompute after the build: the bindings were regenerated above, so the
+# stamp must reflect the fresh file. Storing the pre-build hash would
+# make the next run rebuild every time.
+CURRENT_HASH="$(compute_input_hash)"
 printf '%s\n' "$CURRENT_HASH" > "$STAMP_FILE"
 printf '%s\n' "Rust and UniFFI build completed for arm64-v8a."

@@ -236,6 +236,7 @@ fade or time/pitch modification takes place in a Bit-Perfect path.
 | Kotlin source bridge | URI resolution, descriptor acquisition, metadata/identity, command mapping, lifecycle | Symphonia decoding or PCM packetization |
 | UniFFI | The typed Kotlin–Rust API boundary | Playback policy or hidden global state |
 | Symphonia engine (Rust) | Probe, demux, stream selection, decode, decoded-frame metadata and source timestamps for every mode; output-backend-independent | Android UI/Media3 framework types |
+| Lofty metadata crate (Rust) | Tag reading and editing through lofty, independent of playback; fd-based read, temp-file edit and verification | Playback, decoding, USB transfers or UI |
 | Rust PCM stage | Sample-preserving frame representation, exact adapters, queue production, position accounting | Silent sample mutation or unbounded buffering |
 | Rust USB session | libusb session, UAC descriptors, interfaces, clocks, feedback, asynchronous transfers, shutdown | Android permission prompts or player UI |
 | Native A14 backend | Symphonia pull source, application AudioTrack, mixer behavior request and route verification | Direct USB device ownership |

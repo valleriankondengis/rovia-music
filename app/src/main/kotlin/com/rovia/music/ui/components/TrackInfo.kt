@@ -1,7 +1,9 @@
 package com.rovia.music.ui.components
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.util.Log
 import android.text.format.DateFormat as AndroidDateFormat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -22,6 +25,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
@@ -39,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import com.rovia.music.R
 import com.rovia.music.data.lyrics.EmbeddedLyricsReader
+import com.rovia.music.data.metadata.LoftyMetadata
+import com.rovia.music.data.metadata.LoftyMetadataReader
 import com.rovia.music.data.mediastore.LocalAudioTrack
 import com.rovia.music.playback.PlaybackDecoderStore
 import kotlinx.coroutines.CancellationException
@@ -87,6 +96,7 @@ fun rememberTrackInfoState(): TrackInfoState = remember {
 @Composable
 fun TrackInfoSheetHost(
     state: TrackInfoState,
+    onStopPlayback: (() -> Unit)? = null,
 ) {
     val selectedTrack = state.selectedTrack
     val context = LocalContext.current
@@ -94,8 +104,9 @@ fun TrackInfoSheetHost(
     var enrichedTrack by remember(selectedTrack?.uri) {
         mutableStateOf<LocalAudioTrack?>(null)
     }
+    var refreshKey by remember(selectedTrack?.uri) { mutableStateOf(0) }
 
-    LaunchedEffect(selectedTrack) {
+    LaunchedEffect(selectedTrack, refreshKey) {
         enrichedTrack = null
         val base = selectedTrack ?: return@LaunchedEffect
         enrichedTrack = try {
@@ -110,12 +121,117 @@ fun TrackInfoSheetHost(
     selectedTrack?.let { track ->
         TrackInfoBottomSheet(
             track = enrichedTrack ?: track,
+            refreshKey = refreshKey,
             onDismissRequest = state::dismiss,
+            onTrackEdited = { refreshKey++ },
+            onStopPlayback = onStopPlayback,
         )
     }
 }
 
 private suspend fun readEmbeddedTrackInfo(
+    context: Context,
+    track: LocalAudioTrack,
+): LocalAudioTrack {
+    if (LoftyMetadataReader.isSupported(track)) {
+        val lofty = runCatching { LoftyMetadataReader.read(context, track.uri) }.getOrNull()
+        if (lofty != null) return applyLoftyMetadata(track, lofty)
+        Log.w("TrackInfo", "lofty read failed for ${track.uri}, using retriever fallback")
+    }
+    return readWithRetriever(context, track)
+}
+
+private fun applyLoftyMetadata(
+    track: LocalAudioTrack,
+    lofty: LoftyMetadata,
+): LocalAudioTrack {
+    val dateRaw = lofty.recordingDate ?: lofty.releaseDate
+    val dateMatch = dateRaw?.let { TRACK_INFO_DATE_PATTERN.matchEntire(it) }
+    val parsedYear = dateMatch?.groupValues?.get(1)
+        ?.toIntOrNull()?.takeIf { it in 1000..9999 }
+    val parsedMonth = dateMatch?.groupValues?.get(2)
+        ?.takeIf(String::isNotEmpty)?.toIntOrNull()
+    val parsedDay = dateMatch?.groupValues?.get(3)
+        ?.takeIf(String::isNotEmpty)?.toIntOrNull()
+    val yearFromText = lofty.yearText?.take(4)?.toIntOrNull()?.takeIf { it in 1000..9999 }
+    val releaseYear = parsedYear ?: yearFromText ?: track.releaseYear
+    val releaseDate = lofty.releaseDate ?: dateRaw ?: track.releaseDate
+    val releasePrecision = when {
+        dateMatch != null && parsedDay != null -> "DAY"
+        dateMatch != null && parsedMonth != null -> "MONTH"
+        dateMatch != null || yearFromText != null -> "YEAR"
+        else -> track.releaseDatePrecision
+    }
+    val metadataDateEpochMillis = if (parsedYear != null && parsedMonth != null) {
+        runCatching {
+            LocalDate(parsedYear, parsedMonth, parsedDay ?: 1)
+                .atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        }.getOrNull()
+    } else {
+        track.metadataDateEpochMillis
+    }
+    val inferredDateEpochMillis = when {
+        parsedYear != null && parsedMonth == null ->
+            com.rovia.music.util.KotlinDateTime.yearStartEpochMillis(parsedYear)
+        parsedYear != null -> track.inferredDateEpochMillis
+        else -> track.inferredDateEpochMillis
+            ?: releaseYear?.let {
+                com.rovia.music.util.KotlinDateTime.yearStartEpochMillis(it)
+            }
+    }
+    val explicitReleaseType = lofty.explicitReleaseType
+    return track.copy(
+        albumArtist = track.albumArtist ?: lofty.albumArtist,
+        releaseYear = releaseYear,
+        releaseDate = releaseDate,
+        recordingDate = lofty.recordingDate ?: track.recordingDate,
+        originalReleaseDate = track.originalReleaseDate ?: lofty.originalReleaseDate,
+        releaseMonth = if (dateMatch != null) parsedMonth else track.releaseMonth,
+        releaseDay = if (dateMatch != null) parsedDay else track.releaseDay,
+        releaseDatePrecision = releasePrecision,
+        releaseDateSource = if (dateMatch != null) "EMBEDDED_DATE" else track.releaseDateSource,
+        metadataDateEpochMillis = metadataDateEpochMillis,
+        inferredDateEpochMillis = inferredDateEpochMillis,
+        genres = track.genres.ifEmpty {
+            lofty.genre?.split(',', ';')?.map { it.trim() }?.filter { it.isNotBlank() }
+                ?.distinctBy { it.lowercase() }.orEmpty()
+        },
+        trackNumber = lofty.trackNumber ?: track.trackNumber,
+        trackTotal = lofty.trackTotal ?: track.trackTotal,
+        discNumber = lofty.discNumber ?: track.discNumber,
+        discTotal = lofty.discTotal ?: track.discTotal,
+        cdTrackNumber = track.cdTrackNumber ?: run {
+            val total = lofty.trackTotal
+            if (lofty.trackNumber != null && total != null) "${lofty.trackNumber}/$total" else null
+        },
+        label = track.label ?: lofty.label,
+        publisher = track.publisher ?: lofty.publisher,
+        copyright = track.copyright ?: lofty.copyright,
+        composer = track.composer ?: lofty.composer,
+        writer = track.writer ?: lofty.writer,
+        lyricist = track.lyricist ?: lofty.lyricist,
+        isrc = track.isrc ?: lofty.isrc,
+        barcode = track.barcode ?: lofty.barcode,
+        catalogNumber = track.catalogNumber ?: lofty.catalogNumber,
+        encoderSoftware = track.encoderSoftware ?: lofty.encoderSoftware,
+        comment = track.comment ?: lofty.comment,
+        coverWidth = track.coverWidth ?: lofty.coverWidth,
+        coverHeight = track.coverHeight ?: lofty.coverHeight,
+        releaseType = explicitReleaseType ?: track.releaseType,
+        compilation = when (lofty.compilation) {
+            true -> "1"
+            false -> null
+            null -> track.compilation
+        },
+        releaseTypeSource = if (explicitReleaseType != null) "EXPLICIT_TAG" else track.releaseTypeSource,
+        sampleRateHz = track.sampleRateHz ?: lofty.sampleRateHz,
+        bitsPerSample = track.bitsPerSample ?: lofty.bitDepth,
+        bitrateBps = track.bitrateBps ?: lofty.audioBitrateBps ?: lofty.overallBitrateBps,
+        channels = track.channels ?: lofty.channels,
+    )
+}
+
+private suspend fun readWithRetriever(
     context: Context,
     track: LocalAudioTrack,
 ): LocalAudioTrack = withContext(Dispatchers.IO) {
@@ -187,6 +303,11 @@ private suspend fun readEmbeddedTrackInfo(
             ?.filter { it.isNotBlank() }
             ?.distinctBy { it.lowercase() }
             .orEmpty()
+        val coverSize = retriever.embeddedPicture?.let { bytes ->
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            options.outWidth.takeIf { it > 0 } to options.outHeight.takeIf { it > 0 }
+        }
         val cdTrackNumber = value(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
         val embeddedTrackNumber = cdTrackNumber
             ?.substringBefore('/')?.trim()?.toIntOrNull()?.takeIf { it > 0 }
@@ -221,6 +342,8 @@ private suspend fun readEmbeddedTrackInfo(
             bitrateBps = track.bitrateBps
                 ?: value(MediaMetadataRetriever.METADATA_KEY_BITRATE)
                     ?.toIntOrNull()?.takeIf { it > 0 },
+            coverWidth = track.coverWidth ?: coverSize?.first,
+            coverHeight = track.coverHeight ?: coverSize?.second,
         )
     } catch (_: Exception) {
         track
@@ -251,7 +374,10 @@ private sealed interface EmbeddedLyricsUiState {
 @Composable
 fun TrackInfoBottomSheet(
     track: LocalAudioTrack,
+    refreshKey: Int = 0,
     onDismissRequest: () -> Unit,
+    onTrackEdited: () -> Unit = {},
+    onStopPlayback: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val sheetState = rememberBottomSheetState(
@@ -269,11 +395,13 @@ fun TrackInfoBottomSheet(
     // is opened for a track that is not currently playing.
     val decoderInfo by PlaybackDecoderStore.decoderInfo.collectAsStateWithLifecycle()
 
-    var lyricsUiState by remember(track.uri) {
+    var showEdit by remember { mutableStateOf(false) }
+
+    var lyricsUiState by remember(track.uri, refreshKey) {
         mutableStateOf<EmbeddedLyricsUiState>(EmbeddedLyricsUiState.Unavailable)
     }
 
-    LaunchedEffect(track.uri) {
+    LaunchedEffect(track.uri, refreshKey) {
         lyricsUiState = EmbeddedLyricsUiState.Loading
 
         val lyricsText = try {
@@ -315,12 +443,20 @@ fun TrackInfoBottomSheet(
             value = track.releaseDate.orEmpty().takeIf(String::isNotBlank).orEmpty(),
         ),
         TrackInfoEntry(
+            label = stringResource(R.string.track_info_recording_date),
+            value = track.recordingDate.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_original_release_date),
+            value = track.originalReleaseDate.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
             label = stringResource(R.string.track_info_track),
-            value = track.trackNumber?.takeIf { it > 0 }?.toString().orEmpty(),
+            value = formatTrackAndTotal(track.trackNumber, track.trackTotal),
         ),
         TrackInfoEntry(
             label = stringResource(R.string.track_info_disc),
-            value = track.discNumber?.takeIf { it > 0 }?.toString().orEmpty(),
+            value = formatTrackAndTotal(track.discNumber, track.discTotal),
         ),
         TrackInfoEntry(
             label = stringResource(R.string.track_info_cd_track),
@@ -339,6 +475,10 @@ fun TrackInfoBottomSheet(
             value = track.label.orEmpty().takeIf(String::isNotBlank).orEmpty(),
         ),
         TrackInfoEntry(
+            label = stringResource(R.string.track_info_publisher),
+            value = track.publisher.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
             label = stringResource(R.string.track_info_copyright),
             value = track.copyright.orEmpty().takeIf(String::isNotBlank).orEmpty(),
         ),
@@ -353,6 +493,26 @@ fun TrackInfoBottomSheet(
         TrackInfoEntry(
             label = stringResource(R.string.track_info_writer),
             value = track.writer.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_lyricist),
+            value = track.lyricist.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_isrc),
+            value = track.isrc.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_barcode),
+            value = track.barcode.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_catalog_number),
+            value = track.catalogNumber.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_comment),
+            value = track.comment.orEmpty().takeIf(String::isNotBlank).orEmpty(),
         ),
         TrackInfoEntry(
             label = stringResource(R.string.track_info_duration),
@@ -379,11 +539,23 @@ fun TrackInfoBottomSheet(
                 ?.let { "$it-bit" }.orEmpty(),
         ),
         TrackInfoEntry(
+            label = stringResource(R.string.track_info_channels),
+            value = formatChannels(track.channels),
+        ),
+        TrackInfoEntry(
             label = stringResource(R.string.track_info_bitrate),
             value = track.bitrateBps
                 ?.takeIf { it > 0 }
                 ?.let(::formatBitrate)
                 .orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_encoder),
+            value = track.encoderSoftware.orEmpty().takeIf(String::isNotBlank).orEmpty(),
+        ),
+        TrackInfoEntry(
+            label = stringResource(R.string.track_info_cover_resolution),
+            value = formatCoverResolution(track.coverWidth, track.coverHeight),
         ),
         TrackInfoEntry(
             label = stringResource(R.string.track_info_file_name),
@@ -467,17 +639,35 @@ fun TrackInfoBottomSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                FilledIconButton(
+                    onClick = { showEdit = true },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_edit),
+                        contentDescription = stringResource(R.string.track_info_edit),
+                    )
+                }
+            }
 
             track.artist
                 ?.takeIf(String::isNotBlank)
@@ -599,6 +789,38 @@ fun TrackInfoBottomSheet(
             Spacer(Modifier.height(16.dp))
         }
     }
+
+    if (showEdit) {
+        TrackInfoEditSheet(
+            track = track,
+            onDismissRequest = { showEdit = false },
+            onSaved = {
+                showEdit = false
+                onTrackEdited()
+            },
+            onStopPlayback = onStopPlayback,
+        )
+    }
+}
+
+private fun formatTrackAndTotal(number: Int?, total: Int?): String {
+    val value = number?.takeIf { it > 0 }?.toString().orEmpty()
+    val totalValue = total?.takeIf { it > 0 }?.toString()
+    return if (value.isNotBlank() && totalValue != null) "$value / $totalValue" else value
+}
+
+private fun formatCoverResolution(width: Int?, height: Int?): String =
+    if (width != null && width > 0 && height != null && height > 0) {
+        "${width}x$height"
+    } else {
+        ""
+    }
+
+private fun formatChannels(channels: Int?): String = when (channels) {
+    null, 0 -> ""
+    1 -> "Mono"
+    2 -> "Stereo"
+    else -> "$channels ch"
 }
 
 private fun SyncedLyrics.toDisplayText(): String =

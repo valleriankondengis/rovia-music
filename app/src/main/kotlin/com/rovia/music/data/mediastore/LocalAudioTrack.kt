@@ -41,6 +41,20 @@ data class LocalAudioTrack(
     val releaseDatePrecision: String? = null,
     val releaseDateSource: String? = null,
     val releaseTypeSource: String? = null,
+    val lyricist: String? = null,
+    val isrc: String? = null,
+    val barcode: String? = null,
+    val catalogNumber: String? = null,
+    val recordingDate: String? = null,
+    val encoderSoftware: String? = null,
+    val trackTotal: Int? = null,
+    val discTotal: Int? = null,
+    val coverWidth: Int? = null,
+    val coverHeight: Int? = null,
+    val comment: String? = null,
+    val publisher: String? = null,
+    val originalReleaseDate: String? = null,
+    val channels: Int? = null,
 ) {
     val artistNames: List<String>
         get() = ArtistCreditParser.parse(artist)

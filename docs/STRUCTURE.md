@@ -65,6 +65,10 @@ rovia/
 │   │       │               │   ├── lyrics/
 │   │       │               │   │   ├── EmbeddedLyricsReader.kt
 │   │       │               │   │   └── TimedLyricWords.kt
+│   │       │               │   ├── metadata/
+│   │       │               │   │   ├── LoftyMetadata.kt
+│   │       │               │   │   ├── LoftyMetadataReader.kt
+│   │       │               │   │   └── LoftyMetadataWriter.kt
 │   │       │               │   ├── mediastore/
 │   │       │               │   │   ├── AlbumParser.kt
 │   │       │               │   │   ├── ArtistCreditParser.kt
@@ -315,6 +319,12 @@ rovia/
 │   │   └── gradle-wrapper.properties
 │   └── libs.versions.toml
 ├── rust/
+│   ├── lofty/
+│   │   ├── src/
+│   │   │   ├── error.rs
+│   │   │   ├── lib.rs
+│   │   │   └── metadata.rs
+│   │   └── Cargo.toml
 │   ├── decoder/
 │   │   ├── src/
 │   │   │   ├── backend.rs
@@ -426,6 +436,7 @@ docs/
 | `data/local/database/` | Room database definition and factory. |
 | `data/local/entity/` | Persisted entities, cross-reference tables and relation models. |
 | `data/lyrics/` | Embedded lyrics parsing and timed-word representation. |
+| `data/metadata/` | Lofty tag reading and editing: metadata model, fd-based reader and temp-copy writer. |
 | `data/mediastore/` | MediaStore access, metadata parsing, catalog synchronization, artwork selection and folder representation. |
 | `data/repository/` | Repository implementations for library, search, folder filters and playback history. |
 | `feature/` | Compose screens and feature-specific presentation logic. |
@@ -450,6 +461,9 @@ docs/
 | `rust/decoder/src/format.rs` | Decoded sample-format model shared by the decoder and the PCM adapter. |
 | `rust/decoder/src/info.rs` | Source information and decoded-block contracts. |
 | `rust/decoder/src/error.rs` | Typed decoder errors (unsupported, I/O, decode). |
+| `rust/lofty/src/metadata.rs` | Lofty tag reading and editing: fd/path read, temp-file edit and verification, tag and property mapping. Independent of UniFFI and Android. |
+| `rust/lofty/src/error.rs` | Typed lofty errors (read, write, unsupported). |
+| `rust/direct-usb/src/metadata.rs` | UniFFI adapter for the lofty crate: record conversion only, no tag logic. |
 | `rust/direct-usb/src/adapter.rs` | Exact integer/float PCM adaptation from decoded blocks to the configured device format. |
 | `rust/direct-usb/src/playback.rs` | Playback producer engine: prebuffer, backpressure, pause/seek re-anchoring, completed-frame position, EOS drain. |
 | `rust/direct-usb/src/lib.rs` | Exported Rust API and Direct USB session façade, including the typed UniFFI source-playback API. |

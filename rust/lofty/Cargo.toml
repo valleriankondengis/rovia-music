@@ -1,0 +1,13 @@
+[package]
+name = "rovia-lofty"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "rovia_lofty"
+crate-type = ["lib"]
+
+[dependencies]
+lofty.workspace = true
+thiserror.workspace = true

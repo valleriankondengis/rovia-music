@@ -1,6 +1,7 @@
 package com.rovia.music.playback.decoder
 
 import com.rovia.music.uniffi.NativePcmSource
+import com.rovia.music.uniffi.symphoniaVersion
 
 internal class SymphoniaDecoderBackend(
     private val source: NativePcmSource = NativePcmSource(),
@@ -64,7 +65,14 @@ internal class SymphoniaDecoderBackend(
 
     companion object {
         const val BACKEND_ID: String = "symphonia-rust"
-        const val DISPLAY_NAME: String = "Symphonia 0.6.1 (Rust)"
+
+        // Decoder version read from the Rust build, so it follows the
+        // pinned Symphonia revision without a code change.
+        val DISPLAY_NAME: String by lazy {
+            val version = runCatching { symphoniaVersion() }.getOrNull()?.trim().orEmpty()
+            if (version.isEmpty() || version == "unknown") "Symphonia (Rust)"
+            else "Symphonia $version (Rust)"
+        }
 
         private val SUPPORTED_CODECS: Set<String> = setOf(
             "PCM", "FLAC", "ALAC", "AAC", "AAC-LC", "MP3", "MP1", "MP2",

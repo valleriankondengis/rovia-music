@@ -11,6 +11,7 @@ mod pcm;
 mod pcm_source;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod volume;
+mod metadata;
 mod playback;
 
 pub use dap_session::DapSession;
@@ -18,6 +19,12 @@ pub use dap_session::DapSession;
 #[uniffi::export]
 pub fn dap_output_supported(device_id: i32) -> bool {
     dap::probe_supported(device_id)
+}
+
+/// Symphonia version from the pinned Git revision, e.g. "0.6.1".
+#[uniffi::export]
+pub fn symphonia_version() -> String {
+    rovia_decoder::symphonia_version().to_string()
 }
 
 pub use pcm_source::{NativePcmSource, PcmBlockDto};

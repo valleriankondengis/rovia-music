@@ -45,7 +45,7 @@ the same id, not a second identifier. The Rust crate stays
 | File | Contents |
 |---|---|
 | `DecoderBackend.kt` | `DecoderBackend` interface (`openSource`, `readBlock`, `seek`, `releaseSource`), `DecodedSourceInfo` (backend id, container, codec, rate, channels, bits, duration, lossless, bit-perfect-eligible), `DecoderSupport` (Supported / Unsupported with reason), `DecoderFailure` |
-| `SymphoniaDecoderBackend.kt` | The Symphonia backend, id `symphonia-rust`, display name "Symphonia 0.6.1 (Rust)". Wraps UniFFI `NativePcmSource`. Supported containers/codecs and the explicit unsupported table live here and nowhere else. |
+| `SymphoniaDecoderBackend.kt` | The Symphonia backend, id `symphonia-rust`, display name read from the Rust build ("Symphonia <version> (Rust)", version from the pinned Symphonia revision via Cargo.lock). Wraps UniFFI `NativePcmSource`. Supported containers/codecs and the explicit unsupported table live here and nowhere else. |
 | `DecoderRegistry.kt` | **The single registration point.** `registerBackend()`, `defaultBackend()` (returns a fresh instance per caller — each coordinator owns its decode state), `resolve()`, `supportedCodecs()`, `unsupportedReason()`, `probe()`. Playback code never names Symphonia directly except the registry default and the backend file. |
 
 `playback/PlaybackDecoderStore.kt` holds the decoded source

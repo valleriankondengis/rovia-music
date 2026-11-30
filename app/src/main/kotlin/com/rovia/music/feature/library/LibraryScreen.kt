@@ -609,7 +609,7 @@ fun LibraryScreen(
         )
     }
 
-    TrackInfoSheetHost(trackInfoState)
+    TrackInfoSheetHost(trackInfoState, onStopPlayback = playbackController::stopPlayback)
 }
 
 @Composable
