@@ -216,6 +216,7 @@ rovia/
 │   │       │   │   ├── ic_arrow_back.xml
 │   │       │   │   ├── ic_arrow_forward.xml
 │   │       │   │   ├── ic_bedtime.xml
+│   │       │   │   ├── ic_checklist.xml
 │   │       │   │   ├── ic_bluetooth.xml
 │   │       │   │   ├── ic_close.xml
 │   │       │   │   ├── ic_favorite.xml

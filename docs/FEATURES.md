@@ -135,6 +135,11 @@ Two tools sit in the lyrics menu:
   that track only: it is never written to storage or to the file, and it
   resets when the track changes.
 
+A third item, **Keep screen on**, holds the screen awake while the lyrics
+page is open; a check mark on its right shows it is active. Leaving the
+lyrics page releases it, so the screen follows the device timeout again,
+and tapping the item again turns it off while staying on the page.
+
 ## Playlists
 
 Playlists are created, renamed and deleted from the Library's Playlists
