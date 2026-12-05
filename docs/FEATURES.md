@@ -25,7 +25,25 @@ The Home screen leads with one Wrapped card per period that has listening
 activity — Today, Week, Month and Year — each summarizing that period's
 total listening time and top song, artist and album; tapping a card opens
 the Wrapped story for the period. Below the cards, Recently Added lists
-the newest tracks in the catalog.
+the newest tracks in the catalog. Below that, Latest Releases is a
+carousel of the ten newest releases — singles, EPs and albums mixed —
+ordered the same way as the artist page: release date first, then the
+year, then the date the files were added. Each card shows the release
+type and the release date in the precision the metadata carries
+(a full date, month and year, a year, a day and month, a month, or a
+day alone); tapping a card opens the single or album page. Release
+dates are read in year-first, day-first (09-09-2026) and textual-month
+(9 Sep 2026) forms, so a tag in any of those forms ranks by its real
+date instead of falling back to the year or the date added. The bulk
+sync never opens the files, so after every sync a background pass
+reads the embedded release dates for tracks whose Room rows do not
+have them yet, newest first; until then a new track keeps only its
+MediaStore year (or nothing when MediaStore has no year for the file),
+which used to leave it out of Latest Releases until its page was
+opened. The Home sections live in a ViewModel, so switching to Search
+or Library and back keeps the loaded sections visible; returning
+refreshes them silently in the background instead of emptying and
+reloading them.
 
 ## Search
 
@@ -103,9 +121,9 @@ and remain visible to search.
 
 Liking a track toggles it in the Liked collection, listed most recently
 liked first under a hero taken from the newest liked track's artwork.
-Artists, albums, singles and EPs carry their own Like button; the Liked
-tab gathers the liked entities next to the liked songs entry, and each
-one navigates back to its page.
+Artists, albums, singles, EPs and genres carry their own Like button;
+the Liked tab gathers the liked entities next to the liked songs entry,
+and each one navigates back to its page.
 
 ## History and statistics
 

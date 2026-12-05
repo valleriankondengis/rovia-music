@@ -33,6 +33,7 @@ rovia/
 │   │       │               │   │   │   ├── LikedEntityDao.kt
 │   │       │               │   │   │   ├── ListeningSegmentDao.kt
 │   │       │               │   │   │   ├── MediaStoreSyncStateDao.kt
+│   │       │               │   │   │   ├── MixDao.kt
 │   │       │               │   │   │   ├── PlaybackActivityDao.kt
 │   │       │               │   │   │   ├── PlaybackSessionDao.kt
 │   │       │               │   │   │   ├── PlaybackTrackEventDao.kt
@@ -53,6 +54,7 @@ rovia/
 │   │       │               │   │       ├── LikedEntity.kt
 │   │       │               │   │       ├── ListeningSegmentEntity.kt
 │   │       │               │   │       ├── MediaStoreSyncStateEntity.kt
+│   │       │               │   │       ├── MixEntity.kt
 │   │       │               │   │       ├── PlaybackActivityEntity.kt
 │   │       │               │   │       ├── PlaybackSessionEntity.kt
 │   │       │               │   │       ├── PlaybackTrackEventEntity.kt
@@ -79,10 +81,14 @@ rovia/
 │   │       │               │   │   ├── MediaStoreCatalogSynchronizer.kt
 │   │       │               │   │   ├── MediaStoreFolderRepository.kt
 │   │       │               │   │   └── MusicFolder.kt
+│   │       │               │   ├── mix/
+│   │       │               │   │   ├── MixEngine.kt
+│   │       │               │   │   └── MixTypes.kt
 │   │       │               │   └── repository/
 │   │       │               │       ├── DatabaseSearchRepository.kt
 │   │       │               │       ├── FolderFilterRepository.kt
 │   │       │               │       ├── LibraryRepository.kt
+│   │       │               │       ├── MixRepository.kt
 │   │       │               │       ├── PlaybackHistoryRepository.kt
 │   │       │               │       ├── RoomLibraryRepository.kt
 │   │       │               │       ├── SharedPreferencesFolderFilterRepository.kt
@@ -104,6 +110,9 @@ rovia/
 │   │       │               │   │   └── LibraryViewModel.kt
 │   │       │               │   ├── likes/
 │   │       │               │   │   └── LikedScreen.kt
+│   │       │               │   │   ├── mix/
+│   │       │               │   │   │   ├── MixDisplay.kt
+│   │       │               │   │   │   └── MixPage.kt
 │   │       │               │   ├── playlist/
 │   │       │               │   │   └── PlaylistScreen.kt
 │   │       │               │   ├── player/
@@ -378,6 +387,7 @@ The documentation package:
 ```text
 docs/
 ├── ARCHITECTURE.md
+├── daily-mix.md
 ├── FEATURES.md
 ├── README.md
 ├── REFERENCE.md
