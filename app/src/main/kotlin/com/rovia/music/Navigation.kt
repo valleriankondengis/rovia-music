@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
@@ -36,10 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -101,12 +97,13 @@ import com.rovia.music.feature.library.LibraryViewModelFactory
 import com.rovia.music.feature.likes.LikedScreen
 import com.rovia.music.feature.playlist.PlaylistScreen
 import com.rovia.music.feature.player.PlayerScreen
+import com.rovia.music.feature.player.UnifiedPlayerSheet
+import com.rovia.music.feature.player.rememberUnifiedPlayerSheetState
 import com.rovia.music.feature.search.SearchScreen
 import com.rovia.music.feature.settings.AboutScreen
 import com.rovia.music.feature.settings.AudioScreen
 import com.rovia.music.feature.settings.FolderFilterScreen
 import com.rovia.music.feature.settings.SettingsScreen
-import com.rovia.music.ui.components.MiniPlayer
 import com.rovia.music.ui.components.rememberUserLibraryMenuState
 import com.rovia.music.ui.components.TrackInfoSheetHost
 import com.rovia.music.ui.components.rememberTrackInfoState
@@ -293,28 +290,9 @@ fun Navigation(appContainer: AppContainer) {
     val density = LocalDensity.current
     val eightDpInPixels = with(density) { 8.dp.toPx() }
 
-    var showPlayerSheet by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    val playerSheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(
-            SheetValue.Hidden,
-            SheetValue.Expanded,
-        ),
+    val playerSheetState = rememberUnifiedPlayerSheetState(
+        onStopPlayback = { appContainer.playbackController.stopPlayback() },
     )
-
-    val sheetProgress by animateFloatAsState(
-        targetValue = if (showPlayerSheet) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = 350,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "player-sheet-progress",
-    )
-
-    val miniPlayerLiftPx = with(density) { 40.dp.toPx() }
 
     val navigationBarBottomInset = WindowInsets.navigationBars
         .asPaddingValues()
@@ -1649,30 +1627,6 @@ fun Navigation(appContainer: AppContainer) {
 
         }
 
-        if (sheetProgress < 1f && !navigationState.isSettingsFlowActive &&
-            !navigationState.isWrappedActive
-        ) {
-            MiniPlayer(
-                playbackController = appContainer.playbackController,
-                onOpenPlayer = {
-                    showPlayerSheet = true
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        bottom = FloatingToolbarOverlayHeight +
-                            navigationBarBottomInset,
-                    )
-                    .graphicsLayer {
-                        alpha = 1f - sheetProgress
-                        translationY = -sheetProgress * miniPlayerLiftPx
-                        val scale = 1f + sheetProgress * 0.06f
-                        scaleX = scale
-                        scaleY = scale
-                    },
-            )
-        }
-
         val userLibraryRepository = appContainer.userLibraryRepository
         val playerLikedKeysFlow = remember(userLibraryRepository) {
             userLibraryRepository.observeLikedTrackKeys()
@@ -1688,19 +1642,14 @@ fun Navigation(appContainer: AppContainer) {
         )
         val playerScope = rememberCoroutineScope()
 
-        if (showPlayerSheet) {
-            ModalBottomSheet(
-                onDismissRequest = {
-                    showPlayerSheet = false
-                },
-                modifier = Modifier.fillMaxSize(),
-                sheetState = playerSheetState,
-                sheetMaxWidth = Dp.Unspecified,
-                dragHandle = null,
-                contentWindowInsets = {
-                    WindowInsets(0, 0, 0, 0)
-                },
-            ) {
+        UnifiedPlayerSheet(
+            state = playerSheetState,
+            playbackController = appContainer.playbackController,
+            bottomOffset = FloatingToolbarOverlayHeight +
+                navigationBarBottomInset,
+            hideCollapsedSheet = navigationState.isSettingsFlowActive ||
+                navigationState.isWrappedActive,
+            playerContent = {
                 PlayerScreen(
                     playbackController = appContainer.playbackController,
                     audioRepository = appContainer.mediaStoreAudioRepository,
@@ -1722,17 +1671,18 @@ fun Navigation(appContainer: AppContainer) {
                             userLibraryRepository.addTrackToPlaylist(playlistId, track)
                         }
                     },
+                    sleepTimerManager = appContainer.sleepTimerManager,
                     onOpenArtist = { artistName ->
                         navigationState.navigateWithin(
                             owner = TopLevelSection.LIBRARY,
                             destination = ArtistDestination(artistName),
                         )
                         navigationState.selectTopLevel(TopLevelSection.LIBRARY)
-                        showPlayerSheet = false
+                        playerScope.launch { playerSheetState.collapse() }
                     },
                 )
-            }
-        }
+            },
+        )
     }
 }
 

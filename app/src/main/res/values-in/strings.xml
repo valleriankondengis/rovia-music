@@ -199,6 +199,13 @@
     <string name="queue_track_count">%1$d lagu dalam antrean</string>
     <string name="queue_empty">Tidak ada lagu dalam antrean.</string>
     <string name="player_lyrics_unavailable">Lirik untuk lagu ini belum tersedia.</string>
+    <string name="sleep_timer_title">Timer tidur</string>
+    <string name="sleep_timer_menu">Timer tidur</string>
+    <string name="sleep_timer_minutes">%1$d menit</string>
+    <string name="sleep_timer_stops_in">Berhenti dalam %1$s</string>
+    <string name="sleep_timer_stops_end_of_track">Berhenti di akhir lagu ini</string>
+    <string name="sleep_timer_custom">Kustom</string>
+    <string name="sleep_timer_ok">Oke</string>
     <string name="history_type_track">Lagu</string>
     <string name="history_type_artist">Artis</string>
     <string name="history_type_album">Album</string>

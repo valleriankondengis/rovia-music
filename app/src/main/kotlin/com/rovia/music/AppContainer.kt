@@ -15,6 +15,7 @@ import com.rovia.music.data.repository.UserLibraryRepository
 import com.rovia.music.data.repository.RoomLibraryRepository
 import com.rovia.music.data.repository.SharedPreferencesFolderFilterRepository
 import com.rovia.music.playback.controller.PlaybackController
+import com.rovia.music.playback.controller.SleepTimerManager
 import com.rovia.music.playback.statistics.PlaybackStatisticsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -97,5 +98,9 @@ class AppContainer(context: Context) {
         PlaybackController(
             context = applicationContext,
         )
+    }
+
+    val sleepTimerManager: SleepTimerManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SleepTimerManager(playbackController)
     }
 }

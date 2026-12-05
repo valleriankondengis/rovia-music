@@ -1,6 +1,5 @@
 package com.rovia.music.ui.components
 
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +81,6 @@ fun MiniPlayer(
     }
 
     val latestOnOpenPlayer = rememberUpdatedState(onOpenPlayer)
-    val density = LocalDensity.current
 
     DisposableEffect(controller) {
         val player = controller
@@ -163,32 +159,7 @@ fun MiniPlayer(
                 .padding(
                     horizontal = 18.dp,
                     vertical = 4.dp,
-                )
-                .pointerInput(density) {
-                    var totalVerticalDrag = 0f
-                    val dragThreshold = with(density) {
-                        36.dp.toPx()
-                    }
-
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (totalVerticalDrag < -dragThreshold) {
-                                latestOnOpenPlayer.value()
-                            } else if (totalVerticalDrag > dragThreshold) {
-                                playbackController.stopPlayback()
-                            }
-
-                            totalVerticalDrag = 0f
-                        },
-                        onDragCancel = {
-                            totalVerticalDrag = 0f
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            totalVerticalDrag += dragAmount
-                            change.consume()
-                        },
-                    )
-                },
+                ),
             shape = MaterialTheme.shapes.extraLarge,
             color = Color.Transparent,
             contentColor = Color.White,

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "270c4188cb99ad3b9fa4f11fb945fe30",
+    "identityHash": "40ca04941ffa622e4265f5ff54c49673",
     "entities": [
       {
         "tableName": "artwork_assets",
@@ -2162,7 +2162,7 @@
       },
       {
         "tableName": "mixes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mixId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mixKey` TEXT NOT NULL, `mixType` TEXT NOT NULL, `genreName` TEXT, `validDate` TEXT NOT NULL, `timeBucket` TEXT NOT NULL, `sourceFingerprint` TEXT NOT NULL, `generatedAtEpochMillis` INTEGER NOT NULL, `trackCount` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mixId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mixKey` TEXT NOT NULL, `mixType` TEXT NOT NULL, `genreName` TEXT, `vibeId` TEXT, `validDate` TEXT NOT NULL, `timeBucket` TEXT NOT NULL, `sourceFingerprint` TEXT NOT NULL, `generatedAtEpochMillis` INTEGER NOT NULL, `trackCount` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "mixId",
@@ -2185,6 +2185,11 @@
           {
             "fieldPath": "genreName",
             "columnName": "genreName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vibeId",
+            "columnName": "vibeId",
             "affinity": "TEXT"
           },
           {
@@ -2528,7 +2533,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '270c4188cb99ad3b9fa4f11fb945fe30')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '40ca04941ffa622e4265f5ff54c49673')"
     ]
   }
 }

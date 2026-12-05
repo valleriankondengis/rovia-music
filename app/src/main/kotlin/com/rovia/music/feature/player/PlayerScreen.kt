@@ -95,6 +95,7 @@ import com.rovia.music.playback.bitperfect.UsbAudioOutputPresence
 import com.rovia.music.data.mediastore.MediaStoreAudioRepository
 import com.rovia.music.data.mediastore.ArtistCreditParser
 import com.rovia.music.playback.controller.PlaybackController
+import com.rovia.music.playback.controller.SleepTimerManager
 import com.rovia.music.ui.components.AlbumArtwork
 import com.rovia.music.ui.components.ArtworkBackdrop
 import com.rovia.music.ui.components.LyricLine
@@ -105,7 +106,8 @@ import com.rovia.music.ui.components.WavySeekBar
 import com.rovia.music.ui.components.TrackInfoSheetHost
 import com.rovia.music.ui.components.rememberTrackInfoState
 import com.rovia.music.ui.components.AddToPlaylistDialog
-import com.rovia.music.ui.components.TrackMenu
+import com.rovia.music.ui.components.SleepTimerSheet
+import com.rovia.music.feature.player.PlayerMenu
 import com.rovia.music.ui.theme.ArtworkContentTheme
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -126,6 +128,7 @@ fun PlayerScreen(
     onToggleLike: ((LocalAudioTrack) -> Unit)? = null,
     onAddToPlaylist: ((Long, LocalAudioTrack) -> Unit)? = null,
     onCreatePlaylist: ((String, LocalAudioTrack) -> Unit)? = null,
+    sleepTimerManager: SleepTimerManager? = null,
     externalMode: Boolean = false,
 ) {
     val controller by playbackController.mediaController
@@ -368,6 +371,7 @@ fun PlayerScreen(
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
+    var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
 
     var artworkSeedColor by remember { mutableStateOf<Color?>(null) }
 
@@ -547,7 +551,7 @@ fun PlayerScreen(
                 if (hasMedia) {
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    TrackMenu(
+                    PlayerMenu(
                         enabled = currentQueueTrack != null,
                         onTrackInfoClick = {
                             currentQueueTrack?.let { track ->
@@ -564,6 +568,7 @@ fun PlayerScreen(
                         } else {
                             { track -> playlistPickerTrack = track }
                         },
+                        onSleepTimerClick = sleepTimerManager?.let { { showSleepTimerSheet = true } },
                     )
                 }
             }
@@ -1077,6 +1082,16 @@ fun PlayerScreen(
                     trackInfoState,
                     onStopPlayback = playbackController::stopPlayback,
                 )
+
+                if (showSleepTimerSheet) {
+                    sleepTimerManager?.let { manager ->
+                        SleepTimerSheet(
+                            manager = manager,
+                            onDismissRequest = { showSleepTimerSheet = false },
+                            seedColor = artworkSeedColor,
+                        )
+                    }
+                }
 
                 playlistPickerTrack?.let { track ->
                     AddToPlaylistDialog(
