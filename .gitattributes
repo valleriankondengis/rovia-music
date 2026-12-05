@@ -1,0 +1,4 @@
+# Vendored Rust sources must stay byte-identical: Cargo verifies every
+# file under rust/third-party against its .cargo-checksum.json, so no
+# line-ending conversion may happen on checkout.
+/rust/third-party/** -text

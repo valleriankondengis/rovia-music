@@ -1,0 +1,10 @@
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source."git+https://github.com/pdeljanov/Symphonia?rev=331bfb18d3b4c300f4136fc0c3ffdb7065505a96"]
+git = "https://github.com/pdeljanov/Symphonia"
+rev = "331bfb18d3b4c300f4136fc0c3ffdb7065505a96"
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "rust/third-party"

@@ -4,6 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# All Rust sources are vendored under rust/third-party, so the build
+# never reaches the network. This covers every cargo invocation
+# below, including the cargo ndk build, which runs cargo as a subprocess.
+export CARGO_NET_OFFLINE=true
+
 if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
     printf '%s\n' "Rust and Cargo are required. Install the stable Rust toolchain first."
     exit 1
@@ -11,6 +16,12 @@ fi
 
 if ! command -v cargo-ndk >/dev/null 2>&1 && ! cargo ndk --help >/dev/null 2>&1; then
     printf '%s\n' "cargo-ndk is required. Install it once with: cargo install cargo-ndk --locked"
+    exit 1
+fi
+
+if [[ ! -d "$ROOT_DIR/rust/third-party" ]]; then
+    printf '%s\n' "Vendored Rust sources are missing: rust/third-party was not found."
+    printf '%s\n' "Run scripts/update-thirdparty.sh once (it needs network) to populate it."
     exit 1
 fi
 
@@ -85,8 +96,12 @@ compute_input_hash() {
         hasher="shasum -a 256"
     fi
     {
-        find rust -path rust/target -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'uniffi.toml' \) -print | LC_ALL=C sort
+        # Third-party sources are excluded: they are a pure function of
+        # rust/Cargo.lock, which is hashed below, so hashing all 4,000+
+        # vendored files would only slow the stamp down.
+        find rust -path rust/target -prune -o -path rust/third-party -prune -o -type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'uniffi.toml' \) -print | LC_ALL=C sort
         printf '%s\n' "rust/Cargo.lock"
+        printf '%s\n' ".cargo/config.toml"
         printf '%s\n' "scripts/build-rust.sh"
         # The generated bindings are an input too: extracting a zip restores
         # the stale checked-in copy, which must invalidate the stamp.
@@ -98,6 +113,7 @@ compute_input_hash() {
     done | $hasher | awk '{print $1}'
 }
 
+printf '%s\n' "Computing build stamp (hashing Rust inputs)..."
 CURRENT_HASH="$(compute_input_hash)"
 
 if [[ "${ROVIA_FORCE_CLEAN:-0}" == "1" ]]; then

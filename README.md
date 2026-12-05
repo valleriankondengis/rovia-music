@@ -74,6 +74,18 @@ bash scripts/build-rust.sh
 
 The generated UniFFI Kotlin binding is written to `app/src/main/kotlin/com/rovia/music/uniffi/rovia_uniffi.kt`. The build script regenerates this Kotlin package from the Rust library before the Android native build. Application-owned implementation code is Kotlin and Rust; generated build output and Android resource/configuration files are not additional application languages.
 
+#### Vendored Rust dependencies
+
+All Rust dependencies are vendored under `rust/third-party/` and committed to the repository, so a plain `git clone` already includes every crate the build needs - there is no separate fetch step. The vendored set covers all 126 crates from `Cargo.lock`, including the 16 Symphonia crates from the pinned git revision, lofty, uniffi, and libusb1-sys with its C sources. `scripts/build-rust.sh` builds fully offline from these sources and fails with a clear message if `rust/third-party/` is missing. Do not edit anything under `rust/third-party/` by hand; it is generated.
+
+To update the vendored sources after changing a Rust dependency (a version in `Cargo.toml` or the pinned Symphonia revision), run the following command from the project root. This is the only step that needs network access:
+
+```bash
+bash scripts/update-thirdparty.sh
+```
+
+Then commit the updated `rust/third-party/`, `Cargo.lock`, and `.cargo/config.toml`.
+
 ### 7. Build the Debug APK
 
 After the Rust and UniFFI build succeeds, run the following command from the project root:
