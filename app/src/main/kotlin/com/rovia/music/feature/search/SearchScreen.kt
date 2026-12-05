@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,10 +77,12 @@ import com.rovia.music.playback.controller.PlaybackController
 import com.rovia.music.ui.components.AlbumArtwork
 import com.rovia.music.ui.components.PlaylistArtwork
 import com.rovia.music.data.repository.UserLibraryRepository
+import com.rovia.music.ui.components.ScrollBar
 import com.rovia.music.ui.components.TrackInfoSheetHost
 import com.rovia.music.ui.components.TrackListItem
 import com.rovia.music.ui.components.UserLibraryMenuDialogHost
 import com.rovia.music.ui.components.UserLibraryMenuState
+import com.rovia.music.ui.components.animatedScrollbarInset
 import com.rovia.music.ui.components.rememberTrackInfoState
 import com.rovia.music.ui.permissions.rememberAudioPermissionGranted
 import kotlinx.coroutines.CancellationException
@@ -497,395 +500,409 @@ private fun SearchResultsContent(
                 selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            LazyColumn(
-                modifier = modifier.padding(top = contentInsetPadding.calculateTopPadding()),
-                contentPadding = PaddingValues(bottom = contentInsetPadding.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                if (results.songs.isNotEmpty()) {
-                    item(key = "search-section-songs") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_songs)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.songs,
-                        key = { _, result -> "search-song-${result.track.id}" }
-                    ) { index, result ->
-                        val track = result.track
-                        val title = track.title.orEmpty()
-                            .trim()
-                            .ifBlank { stringResource(R.string.player_unknown_track) }
-                        val supportingText = track.artist.orEmpty()
-                            .trim()
-                            .ifBlank { track.album.orEmpty().trim() }
-                            .ifBlank { stringResource(R.string.player_unknown_artist) }
-
-                        TrackListItem(
-                            title = title,
-                            supportingText = supportingText,
-                            artworkUri = track.uri.toString(),
-                            durationMs = track.durationMs,
-                            selected = currentMediaId == track.id.toString(),
-                            enabled = itemsEnabled,
-                            onClick = { onTrackClick(track) },
-                            index = index,
-                            count = results.songs.size,
-                            onTrackInfoClick = { onTrackInfoClick(track) },
-                            track = track,
-                            isLiked = UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
-                            onToggleLike = onToggleLike?.let { callback ->
-                                { callback(track) }
-                            },
-                            onAddToPlaylist = onAddToPlaylistClick?.let { callback ->
-                                { callback(track) }
-                            },
-                        )
-                    }
-                }
-
-                if (results.artists.isNotEmpty()) {
-                    item(key = "search-section-artists") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_artists)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.artists,
-                        key = { _, result -> "search-artist-${result.name}" }
-                    ) { index, result ->
-                        val artworkFallback = result.name.firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            ?: "♪"
-                        val trackCountLabel = pluralStringResource(
-                            R.plurals.library_track_count,
-                            result.trackCount,
-                            result.trackCount
-                        )
-
-                        SegmentedListItem(
-                            selected = false,
-                            onClick = { onArtistClick(result) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = results.artists.size
-                            ),
-                            colors = rowColors,
-                            verticalAlignment = Alignment.CenterVertically,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            leadingContent = {
-                                AlbumArtwork(
-                                    artworkUri = result.artworkUri,
-                                    fallbackText = artworkFallback,
-                                    contentDescription = result.name,
-                                    modifier = Modifier.size(56.dp),
-                                    size = 56.dp,
-                                    shape = CircleShape
-                                )
-                            },
-                            content = {
-                                Text(
-                                    text = result.name,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = trackCountLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
-
-                if (results.albums.isNotEmpty()) {
-                    item(key = "search-section-albums") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_albums)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.albums,
-                        key = { _, result -> "search-album-${result.release.key}" }
-                    ) { index, result ->
-                        val release = result.release
-                        val releaseArtist = release.albumArtist
-                            ?.takeIf(String::isNotBlank)
-                            ?: release.artists.joinToString(", ")
-                                .takeIf(String::isNotBlank)
-                            ?: stringResource(R.string.player_unknown_artist)
-                        val releaseTypeLabel = stringResource(
-                            when (release.type) {
-                                AlbumReleaseType.SINGLE -> R.string.artist_release_type_single
-                                AlbumReleaseType.EP -> R.string.artist_release_type_ep
-                                AlbumReleaseType.ALBUM -> R.string.artist_release_type_album
-                                AlbumReleaseType.UNKNOWN -> R.string.artist_release_type_unknown
-                            }
-                        )
-                        val releaseYear = remember(release) {
-                            CatalogArtworkSelector.releaseYearForDisplay(release.tracks)
-                        }
-                        val trackCountLabel = pluralStringResource(
-                            R.plurals.library_track_count,
-                            release.tracks.size,
-                            release.tracks.size
-                        )
-                        val supportingText = buildList {
-                            add(releaseArtist)
-                            add(releaseTypeLabel)
-                            releaseYear?.let { add(it.toString()) }
-                            add(trackCountLabel)
-                        }.joinToString(" • ")
-                        val artworkFallback = release.title.firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            ?: "♪"
-
-                        SegmentedListItem(
-                            selected = false,
-                            onClick = { onAlbumClick(result) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = results.albums.size
-                            ),
-                            colors = rowColors,
-                            verticalAlignment = Alignment.CenterVertically,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            leadingContent = {
-                                AlbumArtwork(
-                                    artworkUri = release.artworkUri,
-                                    fallbackText = artworkFallback,
-                                    contentDescription = release.title,
-                                    modifier = Modifier.size(56.dp),
-                                    size = 56.dp,
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                            },
-                            content = {
-                                Text(
-                                    text = release.title,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = supportingText,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
-
-                if (results.genres.isNotEmpty()) {
-                    item(key = "search-section-genres") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_genres)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.genres,
-                        key = { _, result -> "search-genre-${result.genreKey}" }
-                    ) { index, result ->
-                        val artworkFallback = result.name.firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            ?: "♪"
-                        val trackCountLabel = pluralStringResource(
-                            R.plurals.library_track_count,
-                            result.trackCount,
-                            result.trackCount
-                        )
-
-                        SegmentedListItem(
-                            selected = false,
-                            onClick = { onGenreClick(result) },
-                            modifier = Modifier.padding(horizontal = 18.dp),
-                            shapes = ListItemDefaults.segmentedShapes(
-                                index = index,
-                                count = results.genres.size
-                            ),
-                            colors = rowColors,
-                            verticalAlignment = Alignment.CenterVertically,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            leadingContent = {
-                                AlbumArtwork(
-                                    artworkUri = result.artworkUri,
-                                    fallbackText = artworkFallback,
-                                    contentDescription = result.name,
-                                    modifier = Modifier.size(56.dp),
-                                    size = 56.dp,
-                                    shape = RoundedCornerShape(14.dp)
-                                )
-                            },
-                            content = {
-                                Text(
-                                    text = result.name,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = trackCountLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                    }
-                }
-
-                if (results.playlists.isNotEmpty()) {
-                    item(key = "search-section-playlists") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_playlists)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.playlists,
-                        key = { _, result -> "search-playlist-${result.playlistId}" }
-                    ) { _, result ->
-                        val matchingTrackTitle = result.matchingTrackTitle
-                            ?.takeIf(String::isNotBlank)
-                        val matchingTrackArtist = result.matchingTrackArtist
-                            ?.takeIf(String::isNotBlank)
-                        val trackLabel = when {
-                            matchingTrackTitle != null && matchingTrackArtist != null ->
-                                stringResource(
-                                    R.string.search_playlist_matching_track,
-                                    matchingTrackTitle,
-                                    matchingTrackArtist
-                                )
-                            matchingTrackTitle != null ->
-                                stringResource(
-                                    R.string.search_playlist_matching_track_title,
-                                    matchingTrackTitle
-                                )
-                            else -> null
-                        }
-                        val playlistTrackCount = result.trackCount
-                            .coerceIn(0L, Int.MAX_VALUE.toLong())
-                            .toInt()
-                        val playlistCountLabel = pluralStringResource(
-                            R.plurals.library_track_count,
-                            playlistTrackCount,
-                            playlistTrackCount
-                        )
-                        val supportingText = buildList {
-                            trackLabel?.let(::add)
-                            result.description?.takeIf(String::isNotBlank)?.let(::add)
-                            if (isEmpty()) add(playlistCountLabel)
-                        }.joinToString(" • ")
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer)
-                                .clickable { onPlaylistClick(result) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            PlaylistArtwork(
-                                name = result.name,
-                                modifier = Modifier.size(56.dp),
-                                size = 56.dp,
-                                shape = RoundedCornerShape(14.dp)
+            val resultsListState = rememberLazyListState()
+            val resultsCanScroll = resultsListState.canScrollForward || resultsListState.canScrollBackward
+            Box(modifier = modifier) {
+                LazyColumn(
+                    state = resultsListState,
+                    modifier = Modifier.fillMaxSize().padding(top = contentInsetPadding.calculateTopPadding()),
+                    contentPadding = PaddingValues(
+                        bottom = contentInsetPadding.calculateBottomPadding(),
+                        end = animatedScrollbarInset(resultsCanScroll, 14.dp, 0.dp),
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    if (results.songs.isNotEmpty()) {
+                        item(key = "search-section-songs") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_songs)
                             )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = result.name,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                        }
+                        itemsIndexed(
+                            items = results.songs,
+                            key = { _, result -> "search-song-${result.track.id}" }
+                        ) { index, result ->
+                            val track = result.track
+                            val title = track.title.orEmpty()
+                                .trim()
+                                .ifBlank { stringResource(R.string.player_unknown_track) }
+                            val supportingText = track.artist.orEmpty()
+                                .trim()
+                                .ifBlank { track.album.orEmpty().trim() }
+                                .ifBlank { stringResource(R.string.player_unknown_artist) }
+
+                            TrackListItem(
+                                title = title,
+                                supportingText = supportingText,
+                                artworkUri = track.uri.toString(),
+                                durationMs = track.durationMs,
+                                selected = currentMediaId == track.id.toString(),
+                                enabled = itemsEnabled,
+                                onClick = { onTrackClick(track) },
+                                index = index,
+                                count = results.songs.size,
+                                onTrackInfoClick = { onTrackInfoClick(track) },
+                                track = track,
+                                isLiked = UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
+                                onToggleLike = onToggleLike?.let { callback ->
+                                    { callback(track) }
+                                },
+                                onAddToPlaylist = onAddToPlaylistClick?.let { callback ->
+                                    { callback(track) }
+                                },
+                            )
+                        }
+                    }
+
+                    if (results.artists.isNotEmpty()) {
+                        item(key = "search-section-artists") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_artists)
+                            )
+                        }
+                        itemsIndexed(
+                            items = results.artists,
+                            key = { _, result -> "search-artist-${result.name}" }
+                        ) { index, result ->
+                            val artworkFallback = result.name.firstOrNull()
+                                ?.uppercaseChar()
+                                ?.toString()
+                                ?: "♪"
+                            val trackCountLabel = pluralStringResource(
+                                R.plurals.library_track_count,
+                                result.trackCount,
+                                result.trackCount
+                            )
+
+                            SegmentedListItem(
+                                selected = false,
+                                onClick = { onArtistClick(result) },
+                                modifier = Modifier.padding(horizontal = 18.dp),
+                                shapes = ListItemDefaults.segmentedShapes(
+                                    index = index,
+                                    count = results.artists.size
+                                ),
+                                colors = rowColors,
+                                verticalAlignment = Alignment.CenterVertically,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                leadingContent = {
+                                    AlbumArtwork(
+                                        artworkUri = result.artworkUri,
+                                        fallbackText = artworkFallback,
+                                        contentDescription = result.name,
+                                        modifier = Modifier.size(56.dp),
+                                        size = 56.dp,
+                                        shape = CircleShape
+                                    )
+                                },
+                                content = {
+                                    Text(
+                                        text = result.name,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = trackCountLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    if (results.albums.isNotEmpty()) {
+                        item(key = "search-section-albums") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_albums)
+                            )
+                        }
+                        itemsIndexed(
+                            items = results.albums,
+                            key = { _, result -> "search-album-${result.release.key}" }
+                        ) { index, result ->
+                            val release = result.release
+                            val releaseArtist = release.albumArtist
+                                ?.takeIf(String::isNotBlank)
+                                ?: release.artists.joinToString(", ")
+                                    .takeIf(String::isNotBlank)
+                                ?: stringResource(R.string.player_unknown_artist)
+                            val releaseTypeLabel = stringResource(
+                                when (release.type) {
+                                    AlbumReleaseType.SINGLE -> R.string.artist_release_type_single
+                                    AlbumReleaseType.EP -> R.string.artist_release_type_ep
+                                    AlbumReleaseType.ALBUM -> R.string.artist_release_type_album
+                                    AlbumReleaseType.UNKNOWN -> R.string.artist_release_type_unknown
+                                }
+                            )
+                            val releaseYear = remember(release) {
+                                CatalogArtworkSelector.releaseYearForDisplay(release.tracks)
+                            }
+                            val trackCountLabel = pluralStringResource(
+                                R.plurals.library_track_count,
+                                release.tracks.size,
+                                release.tracks.size
+                            )
+                            val supportingText = buildList {
+                                add(releaseArtist)
+                                add(releaseTypeLabel)
+                                releaseYear?.let { add(it.toString()) }
+                                add(trackCountLabel)
+                            }.joinToString(" • ")
+                            val artworkFallback = release.title.firstOrNull()
+                                ?.uppercaseChar()
+                                ?.toString()
+                                ?: "♪"
+
+                            SegmentedListItem(
+                                selected = false,
+                                onClick = { onAlbumClick(result) },
+                                modifier = Modifier.padding(horizontal = 18.dp),
+                                shapes = ListItemDefaults.segmentedShapes(
+                                    index = index,
+                                    count = results.albums.size
+                                ),
+                                colors = rowColors,
+                                verticalAlignment = Alignment.CenterVertically,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                leadingContent = {
+                                    AlbumArtwork(
+                                        artworkUri = release.artworkUri,
+                                        fallbackText = artworkFallback,
+                                        contentDescription = release.title,
+                                        modifier = Modifier.size(56.dp),
+                                        size = 56.dp,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                },
+                                content = {
+                                    Text(
+                                        text = release.title,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = supportingText,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    if (results.genres.isNotEmpty()) {
+                        item(key = "search-section-genres") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_genres)
+                            )
+                        }
+                        itemsIndexed(
+                            items = results.genres,
+                            key = { _, result -> "search-genre-${result.genreKey}" }
+                        ) { index, result ->
+                            val artworkFallback = result.name.firstOrNull()
+                                ?.uppercaseChar()
+                                ?.toString()
+                                ?: "♪"
+                            val trackCountLabel = pluralStringResource(
+                                R.plurals.library_track_count,
+                                result.trackCount,
+                                result.trackCount
+                            )
+
+                            SegmentedListItem(
+                                selected = false,
+                                onClick = { onGenreClick(result) },
+                                modifier = Modifier.padding(horizontal = 18.dp),
+                                shapes = ListItemDefaults.segmentedShapes(
+                                    index = index,
+                                    count = results.genres.size
+                                ),
+                                colors = rowColors,
+                                verticalAlignment = Alignment.CenterVertically,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                leadingContent = {
+                                    AlbumArtwork(
+                                        artworkUri = result.artworkUri,
+                                        fallbackText = artworkFallback,
+                                        contentDescription = result.name,
+                                        modifier = Modifier.size(56.dp),
+                                        size = 56.dp,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                },
+                                content = {
+                                    Text(
+                                        text = result.name,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = trackCountLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    if (results.playlists.isNotEmpty()) {
+                        item(key = "search-section-playlists") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_playlists)
+                            )
+                        }
+                        itemsIndexed(
+                            items = results.playlists,
+                            key = { _, result -> "search-playlist-${result.playlistId}" }
+                        ) { _, result ->
+                            val matchingTrackTitle = result.matchingTrackTitle
+                                ?.takeIf(String::isNotBlank)
+                            val matchingTrackArtist = result.matchingTrackArtist
+                                ?.takeIf(String::isNotBlank)
+                            val trackLabel = when {
+                                matchingTrackTitle != null && matchingTrackArtist != null ->
+                                    stringResource(
+                                        R.string.search_playlist_matching_track,
+                                        matchingTrackTitle,
+                                        matchingTrackArtist
+                                    )
+                                matchingTrackTitle != null ->
+                                    stringResource(
+                                        R.string.search_playlist_matching_track_title,
+                                        matchingTrackTitle
+                                    )
+                                else -> null
+                            }
+                            val playlistTrackCount = result.trackCount
+                                .coerceIn(0L, Int.MAX_VALUE.toLong())
+                                .toInt()
+                            val playlistCountLabel = pluralStringResource(
+                                R.plurals.library_track_count,
+                                playlistTrackCount,
+                                playlistTrackCount
+                            )
+                            val supportingText = buildList {
+                                trackLabel?.let(::add)
+                                result.description?.takeIf(String::isNotBlank)?.let(::add)
+                                if (isEmpty()) add(playlistCountLabel)
+                            }.joinToString(" • ")
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable { onPlaylistClick(result) }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                PlaylistArtwork(
+                                    name = result.name,
+                                    modifier = Modifier.size(56.dp),
+                                    size = 56.dp,
+                                    shape = RoundedCornerShape(14.dp)
                                 )
-                                Text(
-                                    text = supportingText,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = result.name,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = supportingText,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (results.likedTracks.isNotEmpty()) {
-                    item(key = "search-section-likes") {
-                        SearchSectionTitle(
-                            title = stringResource(R.string.search_section_likes)
-                        )
-                    }
-                    itemsIndexed(
-                        items = results.likedTracks,
-                        key = { _, result -> "search-liked-${result.likedTrackId}" }
-                    ) { index, result ->
-                        val track = result.track
-                        val title = result.title.trim()
-                            .ifBlank { stringResource(R.string.player_unknown_track) }
-                        val supportingText = result.artist?.trim()
-                            ?.takeIf(String::isNotBlank)
-                            ?: result.album?.trim()?.takeIf(String::isNotBlank)
-                            ?: stringResource(R.string.player_unknown_artist)
+                    if (results.likedTracks.isNotEmpty()) {
+                        item(key = "search-section-likes") {
+                            SearchSectionTitle(
+                                title = stringResource(R.string.search_section_likes)
+                            )
+                        }
+                        itemsIndexed(
+                            items = results.likedTracks,
+                            key = { _, result -> "search-liked-${result.likedTrackId}" }
+                        ) { index, result ->
+                            val track = result.track
+                            val title = result.title.trim()
+                                .ifBlank { stringResource(R.string.player_unknown_track) }
+                            val supportingText = result.artist?.trim()
+                                ?.takeIf(String::isNotBlank)
+                                ?: result.album?.trim()?.takeIf(String::isNotBlank)
+                                ?: stringResource(R.string.player_unknown_artist)
 
-                        TrackListItem(
-                            title = title,
-                            supportingText = supportingText,
-                            artworkUri = result.artworkUri ?: track?.uri?.toString(),
-                            durationMs = track?.durationMs,
-                            selected = track != null && currentMediaId == track.id.toString(),
-                            enabled = itemsEnabled && track != null,
-                            onClick = { track?.let(onTrackClick) },
-                            index = index,
-                            count = results.likedTracks.size,
-                            onTrackInfoClick = track?.let { resolved ->
-                                { onTrackInfoClick(resolved) }
-                            },
-                            track = track,
-                            isLiked = track != null &&
-                                UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
-                            onToggleLike = if (track != null) {
-                                onToggleLike?.let { callback ->
-                                    { callback(track) }
-                                }
-                            } else {
-                                null
-                            },
-                            onAddToPlaylist = if (track != null) {
-                                onAddToPlaylistClick?.let { callback ->
-                                    { callback(track) }
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                            TrackListItem(
+                                title = title,
+                                supportingText = supportingText,
+                                artworkUri = result.artworkUri ?: track?.uri?.toString(),
+                                durationMs = track?.durationMs,
+                                selected = track != null && currentMediaId == track.id.toString(),
+                                enabled = itemsEnabled && track != null,
+                                onClick = { track?.let(onTrackClick) },
+                                index = index,
+                                count = results.likedTracks.size,
+                                onTrackInfoClick = track?.let { resolved ->
+                                    { onTrackInfoClick(resolved) }
+                                },
+                                track = track,
+                                isLiked = track != null &&
+                                    UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
+                                onToggleLike = if (track != null) {
+                                    onToggleLike?.let { callback ->
+                                        { callback(track) }
+                                    }
+                                } else {
+                                    null
+                                },
+                                onAddToPlaylist = if (track != null) {
+                                    onAddToPlaylistClick?.let { callback ->
+                                        { callback(track) }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                        }
                     }
                 }
+                ScrollBar(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(top = contentInsetPadding.calculateTopPadding(), bottom = contentInsetPadding.calculateBottomPadding()),
+                    listState = resultsListState,
+                )
             }
         }
     }
@@ -916,134 +933,148 @@ private fun SearchHistoryContent(
         selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-    LazyColumn(
-        modifier = modifier.padding(top = contentInsetPadding.calculateTopPadding()),
-        contentPadding = PaddingValues(bottom = contentInsetPadding.calculateBottomPadding()),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        item(key = "search-history-header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.search_history_title),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 24.dp, top = 18.dp, bottom = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                TextButton(
-                    onClick = onClearAll,
-                    modifier = Modifier.padding(end = 10.dp)
+    val historyListState = rememberLazyListState()
+    val historyCanScroll = historyListState.canScrollForward || historyListState.canScrollBackward
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = historyListState,
+            modifier = Modifier.fillMaxSize().padding(top = contentInsetPadding.calculateTopPadding()),
+            contentPadding = PaddingValues(
+                bottom = contentInsetPadding.calculateBottomPadding(),
+                end = animatedScrollbarInset(historyCanScroll, 14.dp, 0.dp),
+            ),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            item(key = "search-history-header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = stringResource(R.string.search_history_clear_all))
-                }
-            }
-        }
-        itemsIndexed(
-            items = entries,
-            key = { _, entry -> "search-history-${entry.type}-${entry.key}" }
-        ) { index, entry ->
-            val artworkFallback = entry.title.firstOrNull()
-                ?.uppercaseChar()
-                ?.toString()
-                ?: "♪"
-            val supportingText = when (entry.type) {
-                SearchHistoryType.TRACK,
-                SearchHistoryType.ALBUM -> entry.subtitle
-                    ?.takeIf(String::isNotBlank)
-                    ?: stringResource(R.string.player_unknown_artist)
-
-                else -> if (entry.trackCount >= 0) {
-                    pluralStringResource(
-                        R.plurals.library_track_count,
-                        entry.trackCount,
-                        entry.trackCount
-                    )
-                } else {
-                    null
-                }
-            }
-            val title = entry.title.ifBlank {
-                stringResource(R.string.player_unknown_track)
-            }
-
-            SegmentedListItem(
-                selected = entry.type == SearchHistoryType.TRACK &&
-                    currentMediaId == entry.trackId.toString(),
-                onClick = { onEntryClick(entry) },
-                enabled = entry.type != SearchHistoryType.TRACK || itemsEnabled,
-                modifier = Modifier.padding(horizontal = 18.dp),
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = index,
-                    count = entries.size
-                ),
-                colors = rowColors,
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                leadingContent = {
-                    when (entry.type) {
-                        SearchHistoryType.PLAYLIST -> PlaylistArtwork(
-                            name = entry.title,
-                            modifier = Modifier.size(56.dp),
-                            size = 56.dp,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-
-                        SearchHistoryType.ARTIST -> AlbumArtwork(
-                            artworkUri = entry.artworkUri,
-                            fallbackText = artworkFallback,
-                            contentDescription = entry.title,
-                            modifier = Modifier.size(56.dp),
-                            size = 56.dp,
-                            shape = CircleShape
-                        )
-
-                        else -> AlbumArtwork(
-                            artworkUri = entry.artworkUri,
-                            fallbackText = artworkFallback,
-                            contentDescription = entry.title,
-                            modifier = Modifier.size(56.dp),
-                            size = 56.dp,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                    }
-                },
-                content = {
                     Text(
-                        text = title,
+                        text = stringResource(R.string.search_history_title),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 24.dp, top = 18.dp, bottom = 8.dp),
                         color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        fontWeight = FontWeight.SemiBold
                     )
-                },
-                supportingContent = {
-                    if (supportingText != null) {
+                    TextButton(
+                        onClick = onClearAll,
+                        modifier = Modifier.padding(end = 10.dp)
+                    ) {
+                        Text(text = stringResource(R.string.search_history_clear_all))
+                    }
+                }
+            }
+            itemsIndexed(
+                items = entries,
+                key = { _, entry -> "search-history-${entry.type}-${entry.key}" }
+            ) { index, entry ->
+                val artworkFallback = entry.title.firstOrNull()
+                    ?.uppercaseChar()
+                    ?.toString()
+                    ?: "♪"
+                val supportingText = when (entry.type) {
+                    SearchHistoryType.TRACK,
+                    SearchHistoryType.ALBUM -> entry.subtitle
+                        ?.takeIf(String::isNotBlank)
+                        ?: stringResource(R.string.player_unknown_artist)
+
+                    else -> if (entry.trackCount >= 0) {
+                        pluralStringResource(
+                            R.plurals.library_track_count,
+                            entry.trackCount,
+                            entry.trackCount
+                        )
+                    } else {
+                        null
+                    }
+                }
+                val title = entry.title.ifBlank {
+                    stringResource(R.string.player_unknown_track)
+                }
+
+                SegmentedListItem(
+                    selected = entry.type == SearchHistoryType.TRACK &&
+                        currentMediaId == entry.trackId.toString(),
+                    onClick = { onEntryClick(entry) },
+                    enabled = entry.type != SearchHistoryType.TRACK || itemsEnabled,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = index,
+                        count = entries.size
+                    ),
+                    colors = rowColors,
+                    verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    leadingContent = {
+                        when (entry.type) {
+                            SearchHistoryType.PLAYLIST -> PlaylistArtwork(
+                                name = entry.title,
+                                modifier = Modifier.size(56.dp),
+                                size = 56.dp,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+
+                            SearchHistoryType.ARTIST -> AlbumArtwork(
+                                artworkUri = entry.artworkUri,
+                                fallbackText = artworkFallback,
+                                contentDescription = entry.title,
+                                modifier = Modifier.size(56.dp),
+                                size = 56.dp,
+                                shape = CircleShape
+                            )
+
+                            else -> AlbumArtwork(
+                                artworkUri = entry.artworkUri,
+                                fallbackText = artworkFallback,
+                                contentDescription = entry.title,
+                                modifier = Modifier.size(56.dp),
+                                size = 56.dp,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                        }
+                    },
+                    content = {
                         Text(
-                            text = supportingText,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = title,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                },
-                trailingContent = {
-                    IconButton(onClick = { onEntryRemove(entry) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = stringResource(
-                                R.string.search_history_remove
+                    },
+                    supportingContent = {
+                        if (supportingText != null) {
+                            Text(
+                                text = supportingText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        )
+                        }
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { onEntryRemove(entry) }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = stringResource(
+                                    R.string.search_history_remove
+                                )
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
+        ScrollBar(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = contentInsetPadding.calculateTopPadding(), bottom = contentInsetPadding.calculateBottomPadding()),
+            listState = historyListState,
+        )
     }
 }
 

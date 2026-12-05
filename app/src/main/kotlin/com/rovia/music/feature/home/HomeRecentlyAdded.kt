@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -41,10 +42,12 @@ import com.rovia.music.R
 import com.rovia.music.data.mediastore.LocalAudioTrack
 import com.rovia.music.data.mediastore.MediaStoreAudioRepository
 import com.rovia.music.playback.controller.PlaybackController
+import com.rovia.music.ui.components.ScrollBar
 import com.rovia.music.ui.components.TrackInfoSheetHost
 import com.rovia.music.ui.components.TrackList
 import com.rovia.music.ui.components.UserLibraryMenuDialogHost
 import com.rovia.music.ui.components.UserLibraryMenuState
+import com.rovia.music.ui.components.animatedScrollbarInset
 import com.rovia.music.ui.components.rememberTrackInfoState
 import com.rovia.music.ui.permissions.rememberAudioPermissionGranted
 import kotlinx.coroutines.CancellationException
@@ -80,6 +83,7 @@ fun HomeRecentlyAddedScreen(
             mediaController?.currentMediaItem?.mediaId
         )
     }
+    val recentlyAddedListState = rememberLazyListState()
     val trackInfoState = rememberTrackInfoState()
 
     val statusBarTopInset = WindowInsets.statusBars
@@ -208,52 +212,66 @@ fun HomeRecentlyAddedScreen(
             }
 
             else -> {
-                TrackList(
-                    tracks = tracks,
-                    onTrackClick = { track, index ->
-                        val controller = mediaController
+                Box(modifier = Modifier.fillMaxSize()) {
+                    TrackList(
+                        tracks = tracks,
+                        listState = recentlyAddedListState,
+                        onTrackClick = { track, index ->
+                            val controller = mediaController
 
-                        if (controller != null) {
-                            if (currentMediaId == track.id.toString()) {
-                                if (controller.isPlaying) {
-                                    controller.pause()
-                                } else {
-                                    if (
-                                        controller.playbackState ==
-                                        Player.STATE_ENDED
-                                    ) {
-                                        controller.seekToDefaultPosition()
+                            if (controller != null) {
+                                if (currentMediaId == track.id.toString()) {
+                                    if (controller.isPlaying) {
+                                        controller.pause()
+                                    } else {
+                                        if (
+                                            controller.playbackState ==
+                                            Player.STATE_ENDED
+                                        ) {
+                                            controller.seekToDefaultPosition()
+                                        }
+
+                                        controller.play()
                                     }
-
-                                    controller.play()
+                                } else {
+                                    playbackController.playQueue(
+                                        tracks = tracks,
+                                        startIndex = index
+                                    )
                                 }
-                            } else {
-                                playbackController.playQueue(
-                                    tracks = tracks,
-                                    startIndex = index
-                                )
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = contentTopPadding),
-                    outerPadding = PaddingValues(
-                        horizontal = 0.dp,
-                        vertical = 1.dp
-                    ),
-                    contentInsetPadding = PaddingValues(
-                        bottom = contentBottomPadding
-                    ),
-                    horizontalPadding = 18.dp,
-                    verticalSpacing = 1.dp,
-                    currentTrackId = currentMediaId,
-                    itemsEnabled = mediaController != null,
-                    onTrackInfoClick = trackInfoState::show,
-                    likedTrackKeys = userLibraryMenu?.likedTrackKeys ?: emptySet(),
-                    onToggleLike = userLibraryMenu?.onToggleLike,
-                    onAddToPlaylistClick = userLibraryMenu?.onShowPlaylistPicker,
-                )
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = contentTopPadding),
+                        outerPadding = PaddingValues(
+                            horizontal = 0.dp,
+                            vertical = 1.dp
+                        ),
+                        contentInsetPadding = PaddingValues(
+                            bottom = contentBottomPadding,
+                            end = animatedScrollbarInset(
+                                recentlyAddedListState.canScrollForward || recentlyAddedListState.canScrollBackward,
+                                14.dp,
+                                0.dp,
+                            ),
+                        ),
+                        horizontalPadding = 18.dp,
+                        verticalSpacing = 1.dp,
+                        currentTrackId = currentMediaId,
+                        itemsEnabled = mediaController != null,
+                        onTrackInfoClick = trackInfoState::show,
+                        likedTrackKeys = userLibraryMenu?.likedTrackKeys ?: emptySet(),
+                        onToggleLike = userLibraryMenu?.onToggleLike,
+                        onAddToPlaylistClick = userLibraryMenu?.onShowPlaylistPicker,
+                    )
+                    ScrollBar(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(top = contentTopPadding, bottom = contentBottomPadding),
+                        listState = recentlyAddedListState,
+                    )
+                }
             }
         }
 

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -72,6 +73,13 @@ import com.rovia.music.ui.components.AlbumArtwork
 import com.rovia.music.ui.components.CreatePlaylistDialog
 import com.rovia.music.ui.components.LikedArtwork
 import com.rovia.music.ui.components.PlaylistArtwork
+import com.rovia.music.ui.components.ScrollBar
+import com.rovia.music.ui.components.animatedScrollbarInset
+import com.rovia.music.ui.components.collectionScrollLabel
+import com.rovia.music.ui.components.folderContentScrollLabel
+import com.rovia.music.ui.components.likedEntityScrollLabel
+import com.rovia.music.ui.components.playlistScrollLabel
+import com.rovia.music.ui.components.trackScrollLabel
 import com.rovia.music.ui.components.TrackInfoSheetHost
 import com.rovia.music.ui.components.TrackList
 import com.rovia.music.ui.components.rememberTrackInfoState
@@ -148,6 +156,7 @@ fun LibraryScreen(
     }
 
     val categoryScrollState = rememberScrollState()
+    val allSongsListState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         categoryScrollState.scrollTo(0)
@@ -316,34 +325,49 @@ fun LibraryScreen(
             }
 
             selectedCategory == LibraryCategory.ALL_SONGS -> {
-                TrackList(
-                    tracks = tracks,
-                    onTrackClick = { track, index ->
-                        handleTrackClick(
-                            queueTracks = tracks,
-                            track = track,
-                            index = index
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    outerPadding = PaddingValues(
-                        horizontal = 0.dp,
-                        vertical = 1.dp
-                    ),
-                    contentInsetPadding = PaddingValues(
-                        top = categoryContentTopPadding,
-                        bottom = contentBottomPadding
-                    ),
-                    horizontalPadding = 18.dp,
-                    verticalSpacing = 1.dp,
-                    currentTrackId = currentMediaId,
-                    itemsEnabled = mediaController != null,
-                    onTrackInfoClick = trackInfoState::show,
-                    likedTrackKeys = libraryState.likedTrackKeys,
-                    onToggleLike = libraryViewModel::toggleLike,
-                    onAddToPlaylistClick = { track -> playlistPickerTrack = track },
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    TrackList(
+                        tracks = tracks,
+                        listState = allSongsListState,
+                        onTrackClick = { track, index ->
+                            handleTrackClick(
+                                queueTracks = tracks,
+                                track = track,
+                                index = index
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        outerPadding = PaddingValues(
+                            horizontal = 0.dp,
+                            vertical = 1.dp
+                        ),
+                        contentInsetPadding = PaddingValues(
+                            top = categoryContentTopPadding,
+                            bottom = contentBottomPadding,
+                            end = animatedScrollbarInset(
+                                allSongsListState.canScrollForward || allSongsListState.canScrollBackward,
+                                14.dp,
+                                0.dp,
+                            ),
+                        ),
+                        horizontalPadding = 18.dp,
+                        verticalSpacing = 1.dp,
+                        currentTrackId = currentMediaId,
+                        itemsEnabled = mediaController != null,
+                        onTrackInfoClick = trackInfoState::show,
+                        likedTrackKeys = libraryState.likedTrackKeys,
+                        onToggleLike = libraryViewModel::toggleLike,
+                        onAddToPlaylistClick = { track -> playlistPickerTrack = track },
+                    )
+                    ScrollBar(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(top = categoryContentTopPadding, bottom = contentBottomPadding),
+                        listState = allSongsListState,
+                        dragLabelProvider = { index -> trackScrollLabel(tracks.getOrNull(index)) },
+                    )
+                }
             }
 
             selectedCategory == LibraryCategory.ARTISTS -> {
@@ -691,72 +715,84 @@ private fun LibraryEntityList(
     contentBottomPadding: Dp,
     onItemClick: (String) -> Unit,
 ) {
-    LazyColumn(
-        modifier = modifier.padding(top = contentTopPadding),
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            end = 18.dp,
-            bottom = contentBottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        itemsIndexed(
-            items = items,
-            key = { _, item -> item.key },
-        ) { index, item ->
-            val countLabel = pluralStringResource(
-                R.plurals.library_track_count,
-                item.trackCount,
-                item.trackCount,
-            )
-            val supportingText = when (kind) {
-                LibraryRowKind.ARTIST,
-                LibraryRowKind.GENRE -> countLabel
+    val listState = rememberLazyListState()
+    val canScroll = listState.canScrollForward || listState.canScrollBackward
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp + animatedScrollbarInset(canScroll, 14.dp, 0.dp),
+                bottom = contentBottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            itemsIndexed(
+                items = items,
+                key = { _, item -> item.key },
+            ) { index, item ->
+                val countLabel = pluralStringResource(
+                    R.plurals.library_track_count,
+                    item.trackCount,
+                    item.trackCount,
+                )
+                val supportingText = when (kind) {
+                    LibraryRowKind.ARTIST,
+                    LibraryRowKind.GENRE -> countLabel
 
-                LibraryRowKind.ALBUM -> stringResource(
-                    R.string.library_album_supporting,
-                    countLabel,
-                    item.detail ?: stringResource(R.string.player_unknown_artist),
+                    LibraryRowKind.ALBUM -> stringResource(
+                        R.string.library_album_supporting,
+                        countLabel,
+                        item.detail ?: stringResource(R.string.player_unknown_artist),
+                    )
+                }
+
+                SegmentedListItem(
+                    selected = false,
+                    onClick = { onItemClick(item.destinationKey) },
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = index,
+                        count = items.size,
+                    ),
+                    leadingContent = {
+                        AlbumArtwork(
+                            artworkUri = item.artworkUri,
+                            fallbackText = item.title,
+                            contentDescription = item.title,
+                            modifier = Modifier.size(52.dp),
+                            size = 52.dp,
+                            shape = if (kind == LibraryRowKind.ARTIST) {
+                                CircleShape
+                            } else {
+                                RoundedCornerShape(14.dp)
+                            },
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = supportingText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    content = {
+                        Text(
+                            text = item.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                 )
             }
-
-            SegmentedListItem(
-                selected = false,
-                onClick = { onItemClick(item.destinationKey) },
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = index,
-                    count = items.size,
-                ),
-                leadingContent = {
-                    AlbumArtwork(
-                        artworkUri = item.artworkUri,
-                        fallbackText = item.title,
-                        contentDescription = item.title,
-                        modifier = Modifier.size(52.dp),
-                        size = 52.dp,
-                        shape = if (kind == LibraryRowKind.ARTIST) {
-                            CircleShape
-                        } else {
-                            RoundedCornerShape(14.dp)
-                        },
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = supportingText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                content = {
-                    Text(
-                        text = item.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
         }
+        ScrollBar(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = contentTopPadding, bottom = contentBottomPadding),
+            listState = listState,
+            dragLabelProvider = { index -> collectionScrollLabel(items.getOrNull(index)) },
+        )
     }
 }
 
@@ -791,104 +827,116 @@ private fun LibraryFolderContentList(
         selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            top = contentTopPadding,
-            end = 18.dp,
-            bottom = contentBottomPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        itemsIndexed(
-            items = folderItems,
-            key = { _, item -> "folder:${item.path}" }
-        ) { index, item ->
-            SegmentedListItem(
-                selected = false,
-                onClick = { onFolderClick(item.path) },
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = index,
-                    count = totalItemCount
-                ),
-                colors = trackColors,
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                leadingContent = {
-                    Box(
-                        modifier = Modifier.size(52.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_folder),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(32.dp),
+    val listState = rememberLazyListState()
+    val canScroll = listState.canScrollForward || listState.canScrollBackward
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                top = contentTopPadding,
+                end = 18.dp + animatedScrollbarInset(canScroll, 14.dp, 0.dp),
+                bottom = contentBottomPadding
+            ),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            itemsIndexed(
+                items = folderItems,
+                key = { _, item -> "folder:${item.path}" }
+            ) { index, item ->
+                SegmentedListItem(
+                    selected = false,
+                    onClick = { onFolderClick(item.path) },
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = index,
+                        count = totalItemCount
+                    ),
+                    colors = trackColors,
+                    verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier.size(52.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_folder),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                    },
+                    content = {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = stringResource(
+                                R.string.library_folder_supporting,
+                                pluralStringResource(
+                                    R.plurals.library_track_count,
+                                    item.trackCount,
+                                    item.trackCount,
+                                ),
+                                item.path,
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                },
-                content = {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = stringResource(
-                            R.string.library_folder_supporting,
-                            pluralStringResource(
-                                R.plurals.library_track_count,
-                                item.trackCount,
-                                item.trackCount,
-                            ),
-                            item.path,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            )
-        }
+                )
+            }
 
-        itemsIndexed(
-            items = tracks,
-            key = { _, track -> "track:${track.uri}" }
-        ) { index, track ->
-            val title = track.title.orEmpty()
-                .trim()
-                .ifBlank { stringResource(R.string.player_unknown_track) }
-            val supportingText = track.artist.orEmpty()
-                .trim()
-                .ifBlank { track.album.orEmpty().trim() }
-                .ifBlank { stringResource(R.string.player_unknown_artist) }
+            itemsIndexed(
+                items = tracks,
+                key = { _, track -> "track:${track.uri}" }
+            ) { index, track ->
+                val title = track.title.orEmpty()
+                    .trim()
+                    .ifBlank { stringResource(R.string.player_unknown_track) }
+                val supportingText = track.artist.orEmpty()
+                    .trim()
+                    .ifBlank { track.album.orEmpty().trim() }
+                    .ifBlank { stringResource(R.string.player_unknown_artist) }
 
-            TrackListItem(
-                title = title,
-                supportingText = supportingText,
-                artworkUri = track.uri.toString(),
-                durationMs = track.durationMs,
-                selected = currentTrackId == track.id.toString(),
-                enabled = itemsEnabled,
-                onClick = { onTrackClick(track, index) },
-                index = folderItems.size + index,
-                count = totalItemCount,
-                horizontalPadding = 0.dp,
-                onTrackInfoClick = { onTrackInfoClick(track) },
-                track = track,
-                isLiked = UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
-                onToggleLike = onToggleLike?.let { callback ->
-                    { callback(track) }
-                },
-                onAddToPlaylist = onAddToPlaylistClick?.let { callback ->
-                    { callback(track) }
-                },
-            )
+                TrackListItem(
+                    title = title,
+                    supportingText = supportingText,
+                    artworkUri = track.uri.toString(),
+                    durationMs = track.durationMs,
+                    selected = currentTrackId == track.id.toString(),
+                    enabled = itemsEnabled,
+                    onClick = { onTrackClick(track, index) },
+                    index = folderItems.size + index,
+                    count = totalItemCount,
+                    horizontalPadding = 0.dp,
+                    onTrackInfoClick = { onTrackInfoClick(track) },
+                    track = track,
+                    isLiked = UserLibraryRepository.likedTrackKey(track) in likedTrackKeys,
+                    onToggleLike = onToggleLike?.let { callback ->
+                        { callback(track) }
+                    },
+                    onAddToPlaylist = onAddToPlaylistClick?.let { callback ->
+                        { callback(track) }
+                    },
+                )
+            }
         }
+        ScrollBar(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = contentTopPadding, bottom = contentBottomPadding),
+            listState = listState,
+            dragLabelProvider = { index -> folderContentScrollLabel(folderItems, tracks, index) },
+        )
     }
 }
 
@@ -929,97 +977,109 @@ private fun LibraryPlaylistList(
 ) {
     val totalCount = playlists.size + 1
 
-    LazyColumn(
-        modifier = modifier.padding(top = contentTopPadding),
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            end = 18.dp,
-            bottom = contentBottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        item(key = "library-playlists-create") {
-            SegmentedListItem(
-                selected = false,
-                onClick = onCreatePlaylistClick,
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = 0,
-                    count = totalCount,
-                ),
-                leadingContent = {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_add),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    val listState = rememberLazyListState()
+    val canScroll = listState.canScrollForward || listState.canScrollBackward
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp + animatedScrollbarInset(canScroll, 14.dp, 0.dp),
+                bottom = contentBottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            item(key = "library-playlists-create") {
+                SegmentedListItem(
+                    selected = false,
+                    onClick = onCreatePlaylistClick,
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = 0,
+                        count = totalCount,
+                    ),
+                    leadingContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_add),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    content = {
+                        Text(
+                            text = stringResource(R.string.playlist_create),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                    }
-                },
-                content = {
-                    Text(
-                        text = stringResource(R.string.playlist_create),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
-        }
-
-        itemsIndexed(
-            items = playlists,
-            key = { _, playlist -> "library-playlist-${playlist.id}" },
-        ) { index, playlist ->
-            val supportingText = buildList {
-                add(
-                    pluralStringResource(
-                        R.plurals.library_track_count,
-                        playlist.trackCount,
-                        playlist.trackCount,
-                    )
+                    },
                 )
-                playlist.description
-                    ?.takeIf(String::isNotBlank)
-                    ?.let(::add)
-            }.joinToString(" • ")
+            }
 
-            SegmentedListItem(
-                selected = false,
-                onClick = { onOpenPlaylist(playlist.id) },
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = index + 1,
-                    count = totalCount,
-                ),
-                leadingContent = {
-                    PlaylistArtwork(
-                        name = playlist.name,
-                        modifier = Modifier.size(52.dp),
-                        size = 52.dp,
-                        shape = RoundedCornerShape(14.dp),
+            itemsIndexed(
+                items = playlists,
+                key = { _, playlist -> "library-playlist-${playlist.id}" },
+            ) { index, playlist ->
+                val supportingText = buildList {
+                    add(
+                        pluralStringResource(
+                            R.plurals.library_track_count,
+                            playlist.trackCount,
+                            playlist.trackCount,
+                        )
                     )
-                },
-                supportingContent = {
-                    Text(
-                        text = supportingText,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                content = {
-                    Text(
-                        text = playlist.name,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
+                    playlist.description
+                        ?.takeIf(String::isNotBlank)
+                        ?.let(::add)
+                }.joinToString(" • ")
+
+                SegmentedListItem(
+                    selected = false,
+                    onClick = { onOpenPlaylist(playlist.id) },
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = index + 1,
+                        count = totalCount,
+                    ),
+                    leadingContent = {
+                        PlaylistArtwork(
+                            name = playlist.name,
+                            modifier = Modifier.size(52.dp),
+                            size = 52.dp,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = supportingText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    content = {
+                        Text(
+                            text = playlist.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
         }
+        ScrollBar(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = contentTopPadding, bottom = contentBottomPadding),
+            listState = listState,
+            dragLabelProvider = { index -> playlistScrollLabel(playlists.getOrNull(index - 1)) },
+        )
     }
 }
 
@@ -1038,109 +1098,121 @@ private fun LibraryLikedList(
     onOpenGenre: (String) -> Unit,
 ) {
     val totalCount = 1 + likedEntities.size
-    LazyColumn(
-        modifier = modifier.padding(top = contentTopPadding),
-        contentPadding = PaddingValues(
-            start = 18.dp,
-            end = 18.dp,
-            bottom = contentBottomPadding,
-        ),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        item(key = "library-liked-entry") {
-            SegmentedListItem(
-                selected = false,
-                onClick = onOpenLiked,
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = 0,
-                    count = totalCount,
-                ),
-                leadingContent = {
-                    LikedArtwork(
-                        modifier = Modifier.size(52.dp),
-                        size = 52.dp,
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.library_track_count,
-                            likedCount,
-                            likedCount,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                content = {
-                    Text(
-                        text = stringResource(R.string.liked_songs_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
-        }
+    val listState = rememberLazyListState()
+    val canScroll = listState.canScrollForward || listState.canScrollBackward
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(top = contentTopPadding),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp + animatedScrollbarInset(canScroll, 14.dp, 0.dp),
+                bottom = contentBottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            item(key = "library-liked-entry") {
+                SegmentedListItem(
+                    selected = false,
+                    onClick = onOpenLiked,
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = 0,
+                        count = totalCount,
+                    ),
+                    leadingContent = {
+                        LikedArtwork(
+                            modifier = Modifier.size(52.dp),
+                            size = 52.dp,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.library_track_count,
+                                likedCount,
+                                likedCount,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    content = {
+                        Text(
+                            text = stringResource(R.string.liked_songs_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
 
-        itemsIndexed(
-            items = likedEntities,
-            key = { _, entity -> "liked-entity:${entity.type}:${entity.key}" }
-        ) { entityIndex, entity ->
-            val index = entityIndex + 1
-            val typeLabel = stringResource(
-                when (entity.type) {
-                    LikedEntityType.ARTIST -> R.string.library_category_artists
-                    LikedEntityType.ALBUM -> R.string.library_category_albums
-                    LikedEntityType.SINGLE -> R.string.artist_release_type_single
-                    LikedEntityType.EP -> R.string.artist_release_type_ep
-                    LikedEntityType.GENRE -> R.string.library_category_genres
-                }
-            )
-            val supportingText = entity.subtitle
-                ?.takeIf { subtitle -> subtitle.isNotBlank() }
-                ?.let { subtitle -> "$typeLabel \u2022 $subtitle" }
-                ?: typeLabel
-            SegmentedListItem(
-                selected = false,
-                onClick = {
+            itemsIndexed(
+                items = likedEntities,
+                key = { _, entity -> "liked-entity:${entity.type}:${entity.key}" }
+            ) { entityIndex, entity ->
+                val index = entityIndex + 1
+                val typeLabel = stringResource(
                     when (entity.type) {
-                        LikedEntityType.ARTIST -> onOpenArtist(entity.key)
-                        LikedEntityType.ALBUM -> onOpenAlbum(entity.key)
-                        LikedEntityType.SINGLE,
-                        LikedEntityType.EP -> onOpenSingle(entity.key)
-                        LikedEntityType.GENRE -> onOpenGenre(entity.key)
+                        LikedEntityType.ARTIST -> R.string.library_category_artists
+                        LikedEntityType.ALBUM -> R.string.library_category_albums
+                        LikedEntityType.SINGLE -> R.string.artist_release_type_single
+                        LikedEntityType.EP -> R.string.artist_release_type_ep
+                        LikedEntityType.GENRE -> R.string.library_category_genres
                     }
-                },
-                shapes = ListItemDefaults.segmentedShapes(
-                    index = index,
-                    count = totalCount,
-                ),
-                leadingContent = {
-                    AlbumArtwork(
-                        artworkUri = entity.artworkUri,
-                        fallbackText = entity.title,
-                        contentDescription = null,
-                        modifier = Modifier.size(52.dp),
-                        size = 52.dp,
-                        shape = RoundedCornerShape(14.dp),
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        text = supportingText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                content = {
-                    Text(
-                        text = entity.title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-            )
+                )
+                val supportingText = entity.subtitle
+                    ?.takeIf { subtitle -> subtitle.isNotBlank() }
+                    ?.let { subtitle -> "$typeLabel \u2022 $subtitle" }
+                    ?: typeLabel
+                SegmentedListItem(
+                    selected = false,
+                    onClick = {
+                        when (entity.type) {
+                            LikedEntityType.ARTIST -> onOpenArtist(entity.key)
+                            LikedEntityType.ALBUM -> onOpenAlbum(entity.key)
+                            LikedEntityType.SINGLE,
+                            LikedEntityType.EP -> onOpenSingle(entity.key)
+                            LikedEntityType.GENRE -> onOpenGenre(entity.key)
+                        }
+                    },
+                    shapes = ListItemDefaults.segmentedShapes(
+                        index = index,
+                        count = totalCount,
+                    ),
+                    leadingContent = {
+                        AlbumArtwork(
+                            artworkUri = entity.artworkUri,
+                            fallbackText = entity.title,
+                            contentDescription = null,
+                            modifier = Modifier.size(52.dp),
+                            size = 52.dp,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    },
+                    supportingContent = {
+                        Text(
+                            text = supportingText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    content = {
+                        Text(
+                            text = entity.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
+            }
         }
+        ScrollBar(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(top = contentTopPadding, bottom = contentBottomPadding),
+            listState = listState,
+            dragLabelProvider = { index -> likedEntityScrollLabel(likedEntities.getOrNull(index - 1)) },
+        )
     }
 }
