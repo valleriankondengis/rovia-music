@@ -51,6 +51,7 @@ fun ColumnScope.TrackMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
     val dismiss = LocalTrackMenuDismiss.current
@@ -71,6 +72,7 @@ fun ColumnScope.TrackMenuItem(
             .clip(MaterialTheme.shapes.extraSmall)
             .background(colorScheme.surfaceContainerHigh),
         leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
         enabled = enabled,
         colors = MenuDefaults.itemColors(
             textColor = colorScheme.onSurface,

@@ -31,6 +31,8 @@ import com.rovia.music.ui.theme.ArtworkContentTheme
 fun LyricMenuButton(
     onShareClick: () -> Unit,
     onOffsetClick: () -> Unit,
+    keepScreenOn: Boolean = false,
+    onKeepScreenOnClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     seedColor: Color? = null,
@@ -103,6 +105,32 @@ fun LyricMenuButton(
                         },
                         enabled = enabled,
                         onClick = onOffsetClick,
+                    )
+
+                    TrackMenuItem(
+                        text = stringResource(R.string.lyric_menu_keep_screen_on),
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_smartphone),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (keepScreenOn) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_checklist),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        },
+                        enabled = enabled,
+                        onClick = onKeepScreenOnClick,
                     )
                 }
             }

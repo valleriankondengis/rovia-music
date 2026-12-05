@@ -122,6 +122,7 @@
     <string name="playlist_menu">Opsi playlist</string>
     <string name="lyric_menu_share">Bagikan lirik</string>
     <string name="lyric_menu_offset">Offset lirik</string>
+    <string name="lyric_menu_keep_screen_on">Layar selalu nyala</string>
     <string name="lyric_pick_cancel">Batal</string>
     <string name="lyric_pick_share">Bagikan</string>
     <string name="lyric_share_card_full">Kartu sudah penuh</string>

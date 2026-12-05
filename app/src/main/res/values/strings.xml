@@ -122,6 +122,7 @@
     <string name="playlist_menu">Playlist options</string>
     <string name="lyric_menu_share">Share lyrics</string>
     <string name="lyric_menu_offset">Lyrics offset</string>
+    <string name="lyric_menu_keep_screen_on">Keep screen on</string>
     <string name="lyric_pick_cancel">Cancel</string>
     <string name="lyric_pick_share">Share</string>
     <string name="lyric_share_card_full">The card is full</string>

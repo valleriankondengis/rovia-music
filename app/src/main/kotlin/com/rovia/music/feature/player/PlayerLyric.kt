@@ -21,6 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,6 +113,16 @@ fun PlayerLyricScreen(
 
     var showOffsetSheet by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var keepScreenOn by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    val view = LocalView.current
+    DisposableEffect(keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
+        onDispose { view.keepScreenOn = false }
     }
 
     val sharePicker = rememberLyricSharePickerState()
@@ -212,6 +224,8 @@ fun PlayerLyricScreen(
                     LyricMenuButton(
                         onShareClick = { sharePicker.beginPicking() },
                         onOffsetClick = { showOffsetSheet = true },
+                        keepScreenOn = keepScreenOn,
+                        onKeepScreenOnClick = { keepScreenOn = !keepScreenOn },
                         seedColor = artworkSeedColor,
                     )
                 }
