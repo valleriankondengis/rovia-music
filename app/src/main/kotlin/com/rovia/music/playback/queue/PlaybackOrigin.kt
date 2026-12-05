@@ -9,6 +9,7 @@ enum class PlaybackOriginType {
     LIKES,
     SINGLE,
     EP,
+    MIX,
 }
 
 data class PlaybackOrigin(

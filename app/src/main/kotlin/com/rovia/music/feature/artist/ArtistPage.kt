@@ -149,7 +149,7 @@ fun ArtistPage(
     }
 
     val sortedArtistReleases = remember(artistReleases) {
-        sortReleasesByRecency(artistReleases)
+        CatalogArtworkSelector.sortReleasesByRecency(artistReleases)
     }
 
     val resolvedArtistName = remember(artistName, artistTracks, sortedArtistReleases) {
@@ -695,50 +695,6 @@ private fun ArtistCarouselItem(
         )
     }
 }
-
-private fun bestReleaseMetadataTrack(
-    tracks: List<LocalAudioTrack>
-): LocalAudioTrack? = CatalogArtworkSelector.bestReleaseMetadataTrack(tracks)
-
-private data class ReleaseRecencyKey(
-    val release: AlbumRelease,
-    val timestamp: Long?,
-    val dateAddedSeconds: Long,
-    val dateModifiedSeconds: Long,
-)
-
-private fun sortReleasesByRecency(releases: List<AlbumRelease>): List<AlbumRelease> {
-    val keyedReleases = releases.map { release ->
-        val bestTrack = bestReleaseMetadataTrack(release.tracks)
-        ReleaseRecencyKey(
-            release = release,
-            timestamp = bestTrack?.releaseSortTimestamp(),
-            dateAddedSeconds = bestTrack?.dateAddedSeconds ?: 0L,
-            dateModifiedSeconds = bestTrack?.dateModifiedSeconds ?: 0L,
-        )
-    }
-
-    return keyedReleases.sortedWith { left, right ->
-        when {
-            left.timestamp != null && right.timestamp != null && left.timestamp != right.timestamp ->
-                right.timestamp.compareTo(left.timestamp)
-            left.timestamp != null && right.timestamp == null -> -1
-            left.timestamp == null && right.timestamp != null -> 1
-            left.dateAddedSeconds != right.dateAddedSeconds ->
-                right.dateAddedSeconds.compareTo(left.dateAddedSeconds)
-            left.dateModifiedSeconds != right.dateModifiedSeconds ->
-                right.dateModifiedSeconds.compareTo(left.dateModifiedSeconds)
-            else -> String.CASE_INSENSITIVE_ORDER.compare(
-                left.release.title,
-                right.release.title,
-            )
-        }
-    }.map(ReleaseRecencyKey::release)
-}
-
-
-private fun LocalAudioTrack.releaseSortTimestamp(): Long? =
-    CatalogArtworkSelector.releaseSortTimestamp(this)
 
 private fun buildArtistGenres(
     tracks: List<LocalAudioTrack>

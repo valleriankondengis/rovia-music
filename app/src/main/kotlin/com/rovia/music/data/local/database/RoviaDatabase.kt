@@ -12,6 +12,7 @@ import com.rovia.music.data.local.dao.LikedEntityDao
 import com.rovia.music.data.local.dao.LikedTrackDao
 import com.rovia.music.data.local.dao.ListeningSegmentDao
 import com.rovia.music.data.local.dao.MediaStoreSyncStateDao
+import com.rovia.music.data.local.dao.MixDao
 import com.rovia.music.data.local.dao.PlaybackActivityDao
 import com.rovia.music.data.local.dao.PlaybackSessionDao
 import com.rovia.music.data.local.dao.PlaybackTrackEventDao
@@ -28,6 +29,8 @@ import com.rovia.music.data.local.entity.LikedEntity
 import com.rovia.music.data.local.entity.LikedTrackEntity
 import com.rovia.music.data.local.entity.ListeningSegmentEntity
 import com.rovia.music.data.local.entity.MediaStoreSyncStateEntity
+import com.rovia.music.data.local.entity.MixEntity
+import com.rovia.music.data.local.entity.MixTrackEntity
 import com.rovia.music.data.local.entity.PlaybackActivityEntity
 import com.rovia.music.data.local.entity.PlaybackSessionEntity
 import com.rovia.music.data.local.entity.PlaybackTrackEventEntity
@@ -57,6 +60,8 @@ import com.rovia.music.data.local.entity.UserActionEventEntity
         PlaybackTrackEventEntity::class,
         ListeningSegmentEntity::class,
         MediaStoreSyncStateEntity::class,
+        MixEntity::class,
+        MixTrackEntity::class,
         ExcludedFolderEntity::class,
         UserActionEventEntity::class
     ],
@@ -77,6 +82,7 @@ abstract class RoviaDatabase : RoomDatabase() {
     abstract fun playbackTrackEventDao(): PlaybackTrackEventDao
     abstract fun listeningSegmentDao(): ListeningSegmentDao
     abstract fun mediaStoreSyncStateDao(): MediaStoreSyncStateDao
+    abstract fun mixDao(): MixDao
     abstract fun artworkAssetDao(): ArtworkAssetDao
     abstract fun excludedFolderDao(): ExcludedFolderDao
     abstract fun userActionEventDao(): UserActionEventDao

@@ -9,6 +9,7 @@ import com.rovia.music.data.mediastore.MediaStoreFolderRepository
 import com.rovia.music.data.repository.DatabaseSearchRepository
 import com.rovia.music.data.repository.FolderFilterRepository
 import com.rovia.music.data.repository.LibraryRepository
+import com.rovia.music.data.repository.MixRepository
 import com.rovia.music.data.repository.PlaybackHistoryRepository
 import com.rovia.music.data.repository.UserLibraryRepository
 import com.rovia.music.data.repository.RoomLibraryRepository
@@ -80,6 +81,14 @@ class AppContainer(context: Context) {
         LazyThreadSafetyMode.SYNCHRONIZED,
     ) {
         PlaybackStatisticsRepository(database)
+    }
+
+    val mixRepository: MixRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        MixRepository(
+            database = database,
+            libraryRepository = libraryRepository,
+            userLibraryRepository = userLibraryRepository,
+        )
     }
 
     fun close() = Unit

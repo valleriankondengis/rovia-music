@@ -5,8 +5,8 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
 /**
- * A liked artist or release. Unlike liked tracks, these point at catalog
- * identities (an artist name, a release key) and keep display snapshots so
+ * A liked artist, release, or genre. Unlike liked tracks, these point at catalog
+ * identities (an artist name, a release key, a genre key) and keep display snapshots so
  * the library can render them without resolving the catalog entry first.
  */
 @Entity(

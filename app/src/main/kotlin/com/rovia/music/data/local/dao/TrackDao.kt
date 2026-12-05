@@ -49,6 +49,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE isAvailable = 1 ORDER BY title COLLATE NOCASE ASC, trackId ASC")
     fun observeAvailableTracks(): Flow<List<TrackEntity>>
 
+    @Query("SELECT COALESCE(MAX(updatedAtEpochMillis), 0) FROM tracks WHERE isAvailable = 1")
+    suspend fun getAvailableMaxUpdatedAt(): Long
+
     @Query("SELECT * FROM tracks WHERE isAvailable = 1 ORDER BY trackId ASC")
     suspend fun getAllAvailableTracks(): List<TrackEntity>
 
@@ -125,6 +128,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE isAvailable = 1 AND trackId IN (:trackIds)")
     suspend fun getAvailableTracksByIds(trackIds: List<Long>): List<TrackEntity>
 
+    // Credited tracks stay included even when their release has album
+    // artists: the UNION already dedupes, and excluding them hid every
+    // featuring artist from their own page.
     @Query(
         """
         SELECT tracks.*
@@ -137,14 +143,6 @@ interface TrackDao {
                   ON creditedTracks.trackId = track_artist_cross_ref.trackId
               WHERE creditedTracks.isAvailable = 1
                 AND track_artist_cross_ref.artistId IN (:artistIds)
-                AND (
-                    creditedTracks.albumReleaseId IS NULL
-                    OR NOT EXISTS (
-                        SELECT 1
-                        FROM album_artist_cross_ref
-                        WHERE album_artist_cross_ref.albumId = creditedTracks.albumReleaseId
-                    )
-                )
               UNION
               SELECT releaseTracks.trackId
               FROM album_artist_cross_ref
@@ -172,14 +170,6 @@ interface TrackDao {
                   ON creditedTracks.trackId = track_artist_cross_ref.trackId
               WHERE creditedTracks.isAvailable = 1
                 AND track_artist_cross_ref.artistId IN (:artistIds)
-                AND (
-                    creditedTracks.albumReleaseId IS NULL
-                    OR NOT EXISTS (
-                        SELECT 1
-                        FROM album_artist_cross_ref
-                        WHERE album_artist_cross_ref.albumId = creditedTracks.albumReleaseId
-                    )
-                )
               UNION
               SELECT releaseTracks.trackId
               FROM album_artist_cross_ref
@@ -238,6 +228,8 @@ interface TrackDao {
     @Query("SELECT * FROM tracks WHERE isAvailable = 1 AND trackId IN (SELECT trackId FROM track_genre_cross_ref WHERE genreId = :genreId) ORDER BY title COLLATE NOCASE ASC")
     suspend fun getAvailableTracksForGenre(genreId: Long): List<TrackEntity>
 
+    // Same rule as the artist queries: a credited track counts even
+    // when its release has album artists.
     @Query(
         """
         SELECT DISTINCT tracks.*
@@ -247,21 +239,11 @@ interface TrackDao {
         WHERE tracks.isAvailable = 1
           AND track_genre_cross_ref.genreId = :genreId
           AND (
-              (
-                  (
-                      tracks.albumReleaseId IS NULL
-                      OR NOT EXISTS (
-                          SELECT 1
-                          FROM album_artist_cross_ref
-                          WHERE album_artist_cross_ref.albumId = tracks.albumReleaseId
-                      )
-                  )
-                  AND EXISTS (
-                      SELECT 1
-                      FROM track_artist_cross_ref
-                      WHERE track_artist_cross_ref.trackId = tracks.trackId
-                        AND track_artist_cross_ref.artistId = :artistId
-                  )
+              EXISTS (
+                  SELECT 1
+                  FROM track_artist_cross_ref
+                  WHERE track_artist_cross_ref.trackId = tracks.trackId
+                    AND track_artist_cross_ref.artistId = :artistId
               )
               OR EXISTS (
                   SELECT 1

@@ -12,6 +12,7 @@ import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.room3.withWriteTransaction
 import com.rovia.music.data.local.database.RoviaDatabase
 import com.rovia.music.data.local.entity.TrackEntity
@@ -115,6 +116,8 @@ class MediaStoreAudioRepository(
     private var observerRegistered = false
     private var pendingRefreshJob: Job? = null
 
+    private var metadataEnrichmentJob: Job? = null
+
     private val mediaStoreObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             scheduleMediaStoreRefresh()
@@ -131,6 +134,7 @@ class MediaStoreAudioRepository(
                             tracks = request.tracks,
                             initialSnapshot = request.initialSnapshot,
                         )
+                        startMetadataEnrichment()
                         if (report.didWork) {
 
                         }
@@ -312,6 +316,37 @@ class MediaStoreAudioRepository(
             val updatedTrack = roomDatabase.trackDao().getById(trackToUpdate.trackId)
             if (updatedTrack != null) applyStoredMetadata(track, updatedTrack) else enrichedTrack
         }
+
+    // Reads the embedded release dates for tracks whose Room rows do not
+    // have them yet, newest first. The bulk sync never opens the files, so
+    // a track otherwise keeps only its MediaStore year (or nothing at all
+    // when MediaStore has no year for the file) until a detail page
+    // enriches it on demand. Latest Releases, artist pages and the mix era
+    // score all read Room, so they showed the wrong date or none until
+    // then. This pass closes that gap in the background after every sync.
+    // It is idempotent: a track whose embedded metadata is current is
+    // skipped without opening its file, so a later pass only covers what
+    // is still missing.
+    private fun startMetadataEnrichment() {
+        if (database == null) return
+        metadataEnrichmentJob?.cancel()
+        metadataEnrichmentJob = repositoryScope.launch {
+            val tracks = (cachedRawTracks ?: return@launch)
+                .sortedByDescending { it.dateAddedSeconds }
+            var enrichedCount = 0
+            for (track in tracks) {
+                try {
+                    loadReleaseMetadata(track)
+                    enrichedCount++
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    // One unreadable file must not stop the pass.
+                }
+            }
+            Log.d("MetadataEnrichment", "Checked $enrichedCount tracks for embedded metadata")
+        }
+    }
 
     private fun ensureContentObserverRegistered() {
         synchronized(observerLock) {
@@ -788,19 +823,55 @@ class MediaStoreAudioRepository(
         }
     }
 
+    // Accepts year-first dates (2026-09-09, 2026-09, 2026) and the forms
+    // taggers also write: day-first numbers (09-09-2026) and textual
+    // months (9 Sep 2026, September 9, 2026, Sep 2026). A date in one of
+    // the latter forms used to be dropped entirely, so the track kept only
+    // its MediaStore year and its release sorted below newer releases.
+    private fun parseFlexibleDateComponents(text: String): Triple<Int, Int?, Int?>? {
+        METADATA_DATE_PATTERN.matchEntire(text)?.let { match ->
+            val year = match.groupValues[1].toIntOrNull()
+                ?.takeIf { it in 1000..9999 } ?: return null
+            val month = match.groupValues[2]
+                .takeIf(String::isNotEmpty)
+                ?.toIntOrNull()
+            val day = match.groupValues[3]
+                .takeIf(String::isNotEmpty)
+                ?.toIntOrNull()
+            if (day != null && month == null) return null
+            return Triple(year, month, day)
+        }
+        DAY_FIRST_DATE_PATTERN.matchEntire(text)?.let { match ->
+            val day = match.groupValues[1].toIntOrNull() ?: return null
+            val month = match.groupValues[2].toIntOrNull() ?: return null
+            val year = match.groupValues[3].toIntOrNull()
+                ?.takeIf { it in 1000..9999 } ?: return null
+            return Triple(year, month, day)
+        }
+        TEXT_MONTH_DATE_PATTERN.matchEntire(text)?.let { match ->
+            val (day, monthName, year) = when {
+                match.groupValues[1].isNotEmpty() -> Triple(
+                    match.groupValues[1].toIntOrNull(),
+                    match.groupValues[2],
+                    match.groupValues[3].toIntOrNull(),
+                )
+                match.groupValues[4].isNotEmpty() -> Triple(
+                    match.groupValues[5].toIntOrNull(),
+                    match.groupValues[4],
+                    match.groupValues[6].toIntOrNull(),
+                )
+                else -> Triple(null, match.groupValues[7], match.groupValues[8].toIntOrNull())
+            }
+            val month = MONTH_NAMES[monthName.lowercase()] ?: return null
+            val validYear = year?.takeIf { it in 1000..9999 } ?: return null
+            return Triple(validYear, month, day)
+        }
+        return null
+    }
+
     private fun parseMetadataDate(value: String?): ParsedMetadataDate? {
         val text = value?.trim()?.takeIf(String::isNotBlank) ?: return null
-        val match = METADATA_DATE_PATTERN.matchEntire(text) ?: return null
-        val year = match.groupValues[1].toIntOrNull()
-            ?.takeIf { it in 1000..9999 } ?: return null
-        val month = match.groupValues[2]
-            .takeIf(String::isNotEmpty)
-            ?.toIntOrNull()
-        val day = match.groupValues[3]
-            .takeIf(String::isNotEmpty)
-            ?.toIntOrNull()
-
-        if (day != null && month == null) return null
+        val (year, month, day) = parseFlexibleDateComponents(text) ?: return null
 
         return try {
             val normalizedDate = when {
@@ -1020,8 +1091,27 @@ class MediaStoreAudioRepository(
 
     private companion object {
         const val CONTENT_CHANGE_DEBOUNCE_MS = 600L
-        const val EMBEDDED_METADATA_EXTRACTION_VERSION = 1
+        const val EMBEDDED_METADATA_EXTRACTION_VERSION = 2
         val METADATA_DATE_PATTERN = Regex("""^(\d{4})(?:[-/.](\d{1,2}))?(?:[-/.](\d{1,2}))?.*$""")
+
+        // Day first: 09-09-2026, 09/09/2026, 09.09.2026.
+        val DAY_FIRST_DATE_PATTERN =
+            Regex("""^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[Tt ].*)?$""")
+
+        // Textual month: 9 Sep 2026, September 9, 2026, Sep 2026.
+        val TEXT_MONTH_DATE_PATTERN = Regex(
+            """^(?:(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})|([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})|([A-Za-z]+)\s+(\d{4}))$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        val MONTH_NAMES = mapOf(
+            "jan" to 1, "january" to 1, "feb" to 2, "february" to 2,
+            "mar" to 3, "march" to 3, "apr" to 4, "april" to 4,
+            "may" to 5, "jun" to 6, "june" to 6, "jul" to 7, "july" to 7,
+            "aug" to 8, "august" to 8, "sep" to 9, "sept" to 9,
+            "september" to 9, "oct" to 10, "october" to 10,
+            "nov" to 11, "november" to 11, "dec" to 12, "december" to 12,
+        )
         val RELEASE_YEAR_RANGE_PATTERN = Regex("""^\d{4}-\d{4}$""")
     }
 }

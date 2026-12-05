@@ -1,8 +1,11 @@
 package com.rovia.music.feature.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -50,12 +54,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import com.rovia.music.R
+import com.rovia.music.data.mediastore.AlbumRelease
+import com.rovia.music.data.mediastore.AlbumReleaseType
+import com.rovia.music.data.mediastore.CatalogArtworkSelector
 import com.rovia.music.data.mediastore.LocalAudioTrack
-import com.rovia.music.data.mediastore.MediaStoreAudioRepository
+import com.rovia.music.data.mix.HomeMixCard
+import com.rovia.music.data.mix.MixDescriptor
 import com.rovia.music.playback.controller.PlaybackController
+import com.rovia.music.feature.mix.displaySubtitle
+import com.rovia.music.feature.mix.displayTitle
+import com.rovia.music.ui.components.AlbumArtwork
 import com.rovia.music.ui.components.TrackListCard
 import com.rovia.music.ui.permissions.rememberAudioPermissionGranted
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -81,21 +91,26 @@ private val HomeMiniPlayerHeight = 80.dp
 private val HomeCarouselArtworkSize = 150.dp
 private val HomeCarouselItemWidth = HomeCarouselArtworkSize
 private val HomeCarouselItemHeight = 220.dp
+private val HomeReleaseCarouselItemHeight = 236.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
-    audioRepository: MediaStoreAudioRepository,
+    homeViewModel: HomeViewModel,
     playbackController: PlaybackController,
     onOpenRecentlyAdded: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenWrapped: (WrappedPeriod) -> Unit,
+    onOpenMix: (MixDescriptor) -> Unit,
+    onOpenSingle: (String) -> Unit,
+    onOpenAlbum: (String) -> Unit,
     wrappedCards: List<WrappedHomeCardData> = emptyList()
 ) {
     val hasAudioPermission = rememberAudioPermissionGranted()
 
     val recentlyAddedCarouselState = remember { LazyListState() }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     val carouselScope = rememberCoroutineScope()
 
@@ -105,6 +120,7 @@ fun HomeScreen(
                 carouselScope.launch {
                     recentlyAddedCarouselState.scrollToItem(0)
                 }
+                homeViewModel.refresh()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -116,20 +132,10 @@ fun HomeScreen(
     val mediaController by playbackController.mediaController
         .collectAsStateWithLifecycle()
 
-    var recentlyAddedTracks by remember {
-        mutableStateOf<List<LocalAudioTrack>>(emptyList())
-    }
+    val homeState by homeViewModel.state.collectAsStateWithLifecycle()
 
-    var isLoading by remember {
-        mutableStateOf(true)
-    }
-
-    var loadFailed by remember {
-        mutableStateOf(false)
-    }
-
-    var reloadRequest by remember {
-        mutableIntStateOf(0)
+    LaunchedEffect(hasAudioPermission) {
+        homeViewModel.onAudioPermissionChanged(hasAudioPermission)
     }
 
     var currentMediaId by remember(mediaController) {
@@ -187,30 +193,6 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(hasAudioPermission, reloadRequest) {
-        if (!hasAudioPermission) {
-            recentlyAddedTracks = emptyList()
-            isLoading = false
-            loadFailed = false
-            return@LaunchedEffect
-        }
-
-        isLoading = true
-        loadFailed = false
-
-        try {
-            recentlyAddedTracks =
-                audioRepository.loadRecentlyAddedTracks()
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            recentlyAddedTracks = emptyList()
-            loadFailed = true
-        } finally {
-            isLoading = false
-        }
-    }
-
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -234,14 +216,12 @@ fun HomeScreen(
 
             item {
                 RecentlyAddedCarouselSection(
-                    tracks = recentlyAddedTracks,
+                    tracks = homeState.recentlyAddedTracks,
                     currentMediaId = currentMediaId,
                     itemsEnabled = mediaController != null,
-                    isLoading = isLoading,
-                    loadFailed = loadFailed,
-                    onRetry = {
-                        reloadRequest += 1
-                    },
+                    isLoading = homeState.isLoading,
+                    loadFailed = homeState.loadFailed,
+                    onRetry = homeViewModel::retryRecentlyAdded,
                     carouselState = recentlyAddedCarouselState,
                     onTrackClick = { track, index ->
                         val controller = mediaController
@@ -262,7 +242,7 @@ fun HomeScreen(
                                 }
                             } else {
                                 playbackController.playQueue(
-                                    tracks = recentlyAddedTracks,
+                                    tracks = homeState.recentlyAddedTracks,
                                     startIndex = index
                                 )
                             }
@@ -270,6 +250,26 @@ fun HomeScreen(
                     },
                     onOpenRecentlyAdded = onOpenRecentlyAdded
                 )
+            }
+
+            if (homeState.latestReleases.isNotEmpty()) {
+                item {
+                    LatestReleasesCarouselSection(
+                        releases = homeState.latestReleases,
+                        onOpenSingle = onOpenSingle,
+                        onOpenAlbum = onOpenAlbum
+                    )
+                }
+            }
+
+            if (homeState.mixesLoading || homeState.mixCards.isNotEmpty()) {
+                item {
+                    MixGridSection(
+                        cards = homeState.mixCards,
+                        isLoading = homeState.mixesLoading,
+                        onOpenMix = onOpenMix
+                    )
+                }
             }
         }
 
@@ -433,6 +433,137 @@ private fun RecentlyAddedCarouselSection(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LatestReleasesCarouselSection(
+    releases: List<AlbumRelease>,
+    onOpenSingle: (String) -> Unit,
+    onOpenAlbum: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.home_latest_releases_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 18.dp, end = 14.dp)
+        )
+
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HomeReleaseCarouselItemHeight),
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            items(
+                items = releases,
+                key = { release -> "latest-release:${release.key}" }
+            ) { release ->
+                ReleaseListCard(
+                    release = release,
+                    onClick = {
+                        when (release.type) {
+                            AlbumReleaseType.SINGLE,
+                            AlbumReleaseType.EP -> onOpenSingle(release.key)
+                            AlbumReleaseType.ALBUM,
+                            AlbumReleaseType.UNKNOWN -> onOpenAlbum(release.key)
+                        }
+                    },
+                    width = HomeCarouselItemWidth,
+                    height = HomeReleaseCarouselItemHeight,
+                    artworkSize = HomeCarouselArtworkSize,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseListCard(
+    release: AlbumRelease,
+    onClick: () -> Unit,
+    width: Dp,
+    height: Dp,
+    artworkSize: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val artist = release.artists.joinToString(", ")
+        .takeIf(String::isNotBlank)
+        ?: stringResource(R.string.player_unknown_artist)
+    val typeLabel = stringResource(
+        when (release.type) {
+            AlbumReleaseType.SINGLE -> R.string.artist_release_type_single
+            AlbumReleaseType.EP -> R.string.artist_release_type_ep
+            AlbumReleaseType.ALBUM -> R.string.artist_release_type_album
+            AlbumReleaseType.UNKNOWN -> R.string.artist_release_type_unknown
+        }
+    )
+    val dateLabel = CatalogArtworkSelector.releaseDateForDisplay(release.tracks)
+    val supportingText = if (dateLabel != null) "$typeLabel • $dateLabel" else typeLabel
+
+    Column(
+        modifier = modifier
+            .width(width)
+            .height(height)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AlbumArtwork(
+            artworkUri = release.artworkUri,
+            fallbackText = release.title,
+            contentDescription = release.title,
+            modifier = Modifier.size(artworkSize),
+            size = artworkSize,
+            shape = MaterialTheme.shapes.large,
+        )
+
+        Text(
+            text = release.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            minLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                minLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                minLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -606,6 +737,146 @@ private fun WrappedHomeCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun MixGridSection(
+    cards: List<HomeMixCard>,
+    isLoading: Boolean,
+    onOpenMix: (MixDescriptor) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.mix_section_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 18.dp, end = 14.dp)
+        )
+
+        when {
+            isLoading && cards.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ContainedLoadingIndicator()
+                }
+            }
+
+            cards.isNotEmpty() -> {
+                // Adaptive columns, stretched to fill: as many columns
+                // as fit at the carousel width or wider, so portrait
+                // stays 2 columns a little wider than the carousel
+                // while landscape and tablets fit more at the same
+                // size, with no leftover space on the right.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp),
+                ) {
+                    val columns = maxOf(
+                        2,
+                        ((maxWidth - 18.dp) / (HomeCarouselItemWidth + 18.dp)).toInt(),
+                    )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        cards.chunked(columns).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            ) {
+                                row.forEach { card ->
+                                    MixCard(
+                                        card = card,
+                                        onClick = { onOpenMix(card.descriptor) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(columns - row.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MixCard(
+    card: HomeMixCard,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val title = card.displayTitle()
+    val subtitle = card.displaySubtitle()
+    val trackCountLabel = pluralStringResource(
+        R.plurals.library_track_count,
+        card.trackCount,
+        card.trackCount
+    )
+    // No press indication: a bare clickable draws a rectangular ripple
+    // over the artwork and text, which reads as an ugly white box. The
+    // carousel cards clip their ripple to the card shape, so Home stays
+    // consistent by showing no indication here at all.
+    Column(
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        ),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        AlbumArtwork(
+            artworkUri = card.artworkUri,
+            fallbackText = title,
+            contentDescription = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            size = 256.dp,
+            shape = MaterialTheme.shapes.medium
+        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = trackCountLabel,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

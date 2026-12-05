@@ -43,7 +43,8 @@ enum class LikedEntityType {
     ARTIST,
     ALBUM,
     SINGLE,
-    EP
+    EP,
+    GENRE
 }
 
 data class LikedEntityItem(

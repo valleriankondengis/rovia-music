@@ -22,8 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
@@ -98,11 +100,35 @@ class RoomLibraryRepository(
                 }
             }
 
-        return observeDetailTracks(trackRows).mapLatest { tracks ->
+        // Releases are built from the full track set of each album the artist
+        // appears on, not from the artist's credited tracks alone, so the
+        // same release renders identically here, on Home, and on its album
+        // page. A subset can misclassify the type and pick a weaker date.
+        val releaseTracks = trackRows.flatMapLatest { rows ->
+            flow<List<LocalAudioTrack>> {
+                val albumIds = rows.mapNotNull { it.albumReleaseId }.distinct()
+                if (albumIds.isEmpty()) {
+                    emit(emptyList())
+                } else {
+                    val albumRows = albumIds.chunked(400).flatMap { chunk ->
+                        database.trackDao().getAvailableTracksForAlbums(chunk)
+                    }
+                    emitAll(observeDetailTracks(flowOf(albumRows)))
+                }
+            }
+        }
+
+        return combine(
+            observeDetailTracks(trackRows),
+            releaseTracks,
+        ) { tracks, fullAlbumTracks ->
+            tracks to fullAlbumTracks
+        }.mapLatest { (tracks, fullAlbumTracks) ->
             withContext(Dispatchers.Default) {
                 ArtistDetailCatalog(
                     tracks = tracks,
-                    releases = AlbumParser.parse(tracks).filter { it.isForArtist(artistName) },
+                    releases = AlbumParser.parse(fullAlbumTracks)
+                        .filter { it.isForArtist(artistName) },
                 )
             }
         }
@@ -264,6 +290,56 @@ class RoomLibraryRepository(
                     )
                 }
             }
+        }
+    }
+
+    override suspend fun getLocalAudioTracksByIds(trackIds: List<Long>): List<LocalAudioTrack> {
+        if (trackIds.isEmpty()) return emptyList()
+
+        return withContext(Dispatchers.Default) {
+            val excludedFolders = folderFilterRepository.excludedFolders.first()
+            val rows = trackIds
+                .distinct()
+                .chunked(400)
+                .flatMap { chunk -> database.trackDao().getAvailableTracksByIds(chunk) }
+                .filterNot { row ->
+                    isExcludedFolderPath(
+                        path = row.relativePath.orEmpty(),
+                        excludedFolders = excludedFolders,
+                    )
+                }
+            if (rows.isEmpty()) return@withContext emptyList()
+
+            val rowIds = rows.map(TrackEntity::trackId)
+            val albumIds = rows.mapNotNull(TrackEntity::albumReleaseId).distinct()
+            val albumsById = albumIds
+                .chunked(400)
+                .flatMap { chunk -> database.albumDao().getByIds(chunk) }
+                .associateBy(AlbumEntity::albumId)
+            val artistRows = rowIds.chunked(400).flatMap { chunk ->
+                database.trackDao().getSearchArtists(chunk)
+            }
+            val genreRows = rowIds.chunked(400).flatMap { chunk ->
+                database.trackDao().getSearchGenres(chunk)
+            }
+            val artistNamesByTrackId = artistRows
+                .groupBy(TrackSearchArtistRow::trackId)
+                .mapValues { (_, rowsForTrack) ->
+                    rowsForTrack.map(TrackSearchArtistRow::artistName)
+                }
+            val genreNamesByTrackId = genreRows
+                .groupBy(TrackSearchGenreRow::trackId)
+                .mapValues { (_, rowsForTrack) ->
+                    rowsForTrack.map(TrackSearchGenreRow::genreName).distinct()
+                }
+            val tracksById = rows.associate { row ->
+                row.trackId to row.toLocalAudioTrack(
+                    album = row.albumReleaseId?.let(albumsById::get),
+                    relatedArtistNames = artistNamesByTrackId[row.trackId].orEmpty(),
+                    relatedGenreNames = genreNamesByTrackId[row.trackId].orEmpty(),
+                )
+            }
+            trackIds.mapNotNull(tracksById::get)
         }
     }
 

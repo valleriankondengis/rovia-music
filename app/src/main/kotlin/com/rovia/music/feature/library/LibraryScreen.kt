@@ -441,7 +441,8 @@ fun LibraryScreen(
                     onOpenLiked = onOpenLiked,
                     onOpenArtist = onOpenArtist,
                     onOpenAlbum = onOpenAlbum,
-                    onOpenSingle = onOpenSingle
+                    onOpenSingle = onOpenSingle,
+                    onOpenGenre = onOpenGenre
                 )
             }
 
@@ -1034,6 +1035,7 @@ private fun LibraryLikedList(
     onOpenArtist: (String) -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenSingle: (String) -> Unit,
+    onOpenGenre: (String) -> Unit,
 ) {
     val totalCount = 1 + likedEntities.size
     LazyColumn(
@@ -1092,6 +1094,7 @@ private fun LibraryLikedList(
                     LikedEntityType.ALBUM -> R.string.library_category_albums
                     LikedEntityType.SINGLE -> R.string.artist_release_type_single
                     LikedEntityType.EP -> R.string.artist_release_type_ep
+                    LikedEntityType.GENRE -> R.string.library_category_genres
                 }
             )
             val supportingText = entity.subtitle
@@ -1106,6 +1109,7 @@ private fun LibraryLikedList(
                         LikedEntityType.ALBUM -> onOpenAlbum(entity.key)
                         LikedEntityType.SINGLE,
                         LikedEntityType.EP -> onOpenSingle(entity.key)
+                        LikedEntityType.GENRE -> onOpenGenre(entity.key)
                     }
                 },
                 shapes = ListItemDefaults.segmentedShapes(

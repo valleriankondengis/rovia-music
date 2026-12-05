@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -74,6 +74,8 @@ fun GenrePage(
     playbackController: PlaybackController,
     onBack: () -> Unit,
     artistName: String? = null,
+    entityLiked: Boolean = false,
+    onToggleEntityLike: (() -> Unit)? = null,
     userLibraryMenu: UserLibraryMenuState? = null,
 ) {
     val normalizedArtistKey = remember(artistName) {
@@ -134,7 +136,6 @@ fun GenrePage(
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val artworkSize = minOf(maxWidth * 0.78f, 340.dp, maxHeight * 0.36f).coerceAtLeast(150.dp)
-                val playButtonWidth = (maxWidth * 0.66f).coerceAtMost(360.dp).coerceAtLeast(220.dp)
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     ArtworkBackdrop(
@@ -256,8 +257,8 @@ fun GenrePage(
 
                                         Spacer(modifier = Modifier.height(22.dp))
 
-                                        Button(
-                                            onClick = {
+                                        PlayAndLikeButtonGroup(
+                                            onPlay = {
                                                 if (mediaController != null) {
                                                     playbackController.playQueue(
                                                         tracks = pageTracks,
@@ -272,27 +273,27 @@ fun GenrePage(
                                                     )
                                                 }
                                             },
-                                            enabled = mediaController != null && pageTracks.isNotEmpty(),
-                                            modifier = Modifier.width(playButtonWidth).height(64.dp),
-                                            shape = RoundedCornerShape(percent = 50),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 28.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_play),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(32.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Text(
-                                                text = stringResource(R.string.player_play),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
+                                            onShufflePlay = {
+                                                if (mediaController != null) {
+                                                    playbackController.playQueue(
+                                                        tracks = pageTracks,
+                                                        startIndex = 0,
+                                                        origin = PlaybackOrigin(
+                                                            type = PlaybackOriginType.GENRE,
+                                                            entityKey = genreKey,
+                                                            title = pageTitle,
+                                                            subtitle = subtitleArtist,
+                                                            artworkSourceUri = artworkUri,
+                                                        ),
+                                                        shuffle = true,
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            playEnabled = mediaController != null && pageTracks.isNotEmpty(),
+                                            liked = entityLiked,
+                                            onToggleLike = onToggleEntityLike
+                                        )
 
                                         Spacer(modifier = Modifier.height(24.dp))
                                     }
@@ -340,3 +341,143 @@ fun GenrePage(
 
 private fun normalizeGenreKey(value: String): String =
     Normalizer.normalize(value.trim(), Normalizer.Form.NFC).lowercase()
+
+
+/**
+ * The page's primary actions as a Material 3 Expressive button group:
+ * a Shuffle circle, a large Play circle, and a Liked toggle circle.
+ * Pressing a circle expands it and compresses its neighbours.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlayAndLikeButtonGroup(
+    onPlay: () -> Unit,
+    onShufflePlay: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    playEnabled: Boolean = true,
+    liked: Boolean = false,
+    onToggleLike: (() -> Unit)? = null,
+) {
+    ButtonGroup(
+        overflowIndicator = { state ->
+            ButtonGroupDefaults.OverflowIndicator(state)
+        },
+        modifier = modifier,
+        expandedRatio = 0.4f,
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onShufflePlay != null) {
+            customItem(
+                buttonGroupContent = {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    FilledIconButton(
+                        onClick = onShufflePlay,
+                        enabled = playEnabled,
+                        interactionSource = interactionSource,
+                        modifier = Modifier
+                            .animateWidth(interactionSource)
+                            .size(52.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_shuffle),
+                            contentDescription = stringResource(R.string.player_shuffle),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                },
+                menuContent = { state ->
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.player_shuffle)) },
+                        onClick = {
+                            onShufflePlay()
+                            state.dismiss()
+                        },
+                    )
+                },
+            )
+        }
+        customItem(
+            buttonGroupContent = {
+                val interactionSource = remember { MutableInteractionSource() }
+                FilledIconButton(
+                    onClick = onPlay,
+                    enabled = playEnabled,
+                    interactionSource = interactionSource,
+                    modifier = Modifier
+                        .animateWidth(interactionSource)
+                        .size(70.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_play),
+                        contentDescription = stringResource(R.string.player_play),
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            },
+            menuContent = { state ->
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.player_play)) },
+                    onClick = {
+                        onPlay()
+                        state.dismiss()
+                    },
+                )
+            },
+        )
+        if (onToggleLike != null) {
+            customItem(
+                buttonGroupContent = {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    FilledIconButton(
+                        onClick = onToggleLike,
+                        interactionSource = interactionSource,
+                        modifier = Modifier
+                            .animateWidth(interactionSource)
+                            .size(52.dp),
+                        colors = if (liked) {
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (liked) {
+                                    R.drawable.ic_favorite
+                                } else {
+                                    R.drawable.ic_favorite_border
+                                }
+                            ),
+                            contentDescription = stringResource(R.string.entity_like),
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                },
+                menuContent = { state ->
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.entity_like)) },
+                        onClick = {
+                            onToggleLike()
+                            state.dismiss()
+                        },
+                    )
+                },
+            )
+        }
+    }
+}

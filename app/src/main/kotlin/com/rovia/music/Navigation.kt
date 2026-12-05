@@ -76,7 +76,6 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
 import com.rovia.music.data.repository.GenreDetailCatalog
-import com.rovia.music.data.mediastore.CatalogArtworkSelector
 import com.rovia.music.data.repository.ArtistDetailCatalog
 import com.rovia.music.data.repository.LikedEntityType
 import com.rovia.music.data.repository.UserLibraryRepository
@@ -84,6 +83,7 @@ import com.rovia.music.data.repository.toLikedEntityType
 import com.rovia.music.feature.album.AlbumPage
 import com.rovia.music.feature.artist.ArtistPage
 import com.rovia.music.feature.genre.GenrePage
+import com.rovia.music.feature.mix.MixPage
 import com.rovia.music.feature.single.SinglePage
 import com.rovia.music.feature.home.HomeRecentlyAddedScreen
 import com.rovia.music.feature.home.HomeScreen
@@ -92,6 +92,8 @@ import com.rovia.music.feature.history.HistoryActivityType
 import com.rovia.music.feature.history.HistoryActivityUiModel
 import com.rovia.music.feature.history.HistoryScreen
 import com.rovia.music.feature.history.HistoryViewModel
+import com.rovia.music.feature.home.HomeViewModel
+import com.rovia.music.feature.home.HomeViewModelFactory
 import com.rovia.music.feature.history.HistoryViewModelFactory
 import com.rovia.music.feature.library.LibraryScreen
 import com.rovia.music.feature.library.LibraryViewModel
@@ -114,7 +116,11 @@ import kotlinx.serialization.Serializable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
 import com.rovia.music.data.mediastore.ArtistCreditParser
+import com.rovia.music.data.mediastore.CatalogArtworkSelector
 import com.rovia.music.data.mediastore.LocalAudioTrack
+import com.rovia.music.data.mix.MixDescriptor
+import com.rovia.music.data.mix.MixDetail
+import com.rovia.music.data.mix.MixType
 import com.rovia.music.feature.wrapped.WrappedAlbum
 import com.rovia.music.feature.wrapped.WrappedArtist
 import com.rovia.music.feature.wrapped.WrappedData
@@ -199,6 +205,13 @@ private data class LikedDestination(
 private data class GenreDestination(
     val genreKey: String,
     val owner: TopLevelSection = TopLevelSection.LIBRARY,
+) : NavKey
+
+@Serializable
+private data class MixDestination(
+    val mixType: String,
+    val mixKey: String,
+    val owner: TopLevelSection = TopLevelSection.HOME,
 ) : NavKey
 
 @Serializable
@@ -378,10 +391,23 @@ fun Navigation(appContainer: AppContainer) {
                 }
             }
 
+            val homeViewModel: HomeViewModel = viewModel(
+                factory = remember(
+                    appContainer.mediaStoreAudioRepository,
+                    appContainer.libraryRepository,
+                    appContainer.mixRepository,
+                ) {
+                    HomeViewModelFactory(
+                        audioRepository = appContainer.mediaStoreAudioRepository,
+                        libraryRepository = appContainer.libraryRepository,
+                        mixRepository = appContainer.mixRepository,
+                    )
+                },
+            )
+
             NavigationDestinationSurface {
                 HomeScreen(
-                    audioRepository =
-                        appContainer.mediaStoreAudioRepository,
+                    homeViewModel = homeViewModel,
                     playbackController =
                         appContainer.playbackController,
                     onOpenRecentlyAdded = {
@@ -406,6 +432,33 @@ fun Navigation(appContainer: AppContainer) {
                         navigationState.navigateWithin(
                             owner = TopLevelSection.HOME,
                             destination = WrappedDestination(period),
+                        )
+                    },
+                    onOpenMix = { descriptor ->
+                        navigationState.navigateWithin(
+                            owner = TopLevelSection.HOME,
+                            destination = MixDestination(
+                                mixType = descriptor.type.name,
+                                mixKey = descriptor.key,
+                            ),
+                        )
+                    },
+                    onOpenSingle = { releaseKey ->
+                        navigationState.navigateWithin(
+                            owner = TopLevelSection.HOME,
+                            destination = SingleDestination(
+                                releaseKey = releaseKey,
+                                owner = TopLevelSection.HOME,
+                            ),
+                        )
+                    },
+                    onOpenAlbum = { releaseKey ->
+                        navigationState.navigateWithin(
+                            owner = TopLevelSection.HOME,
+                            destination = AlbumDestination(
+                                releaseKey = releaseKey,
+                                owner = TopLevelSection.HOME,
+                            ),
                         )
                     },
                     wrappedCards = wrappedCards,
@@ -1260,9 +1313,38 @@ fun Navigation(appContainer: AppContainer) {
 
             val userLibraryMenu = rememberUserLibraryMenuState(appContainer.userLibraryRepository)
 
+            val likedEntitiesFlow = remember(appContainer.userLibraryRepository) {
+                appContainer.userLibraryRepository.observeLikedEntities()
+            }
+            val likedEntities by likedEntitiesFlow.collectAsStateWithLifecycle(
+                initialValue = emptyList(),
+            )
+            val scope = rememberCoroutineScope()
+            val genreLikeKey = "genre:" + ArtistCreditParser.normalizeIdentity(
+                destination.genreKey.removePrefix("genre:")
+            )
+
             NavigationDestinationSurface {
                 GenrePage(
                     userLibraryMenu = userLibraryMenu,
+                    entityLiked = UserLibraryRepository.isEntityLiked(
+                        entities = likedEntities,
+                        type = LikedEntityType.GENRE,
+                        key = genreLikeKey,
+                    ),
+                    onToggleEntityLike = {
+                        scope.launch {
+                            appContainer.userLibraryRepository.toggleLikedEntity(
+                                type = LikedEntityType.GENRE,
+                                key = genreLikeKey,
+                                title = genreDetail.title.ifBlank { destination.genreKey },
+                                subtitle = null,
+                                artworkUri = CatalogArtworkSelector.latestReleaseTrack(
+                                    genreDetail.tracks
+                                )?.uri?.toString(),
+                            )
+                        }
+                    },
                     genreKey = destination.genreKey,
                     genreData = genreDetail,
                     playbackController = appContainer.playbackController,
@@ -1291,9 +1373,38 @@ fun Navigation(appContainer: AppContainer) {
 
             val userLibraryMenu = rememberUserLibraryMenuState(appContainer.userLibraryRepository)
 
+            val likedEntitiesFlow = remember(appContainer.userLibraryRepository) {
+                appContainer.userLibraryRepository.observeLikedEntities()
+            }
+            val likedEntities by likedEntitiesFlow.collectAsStateWithLifecycle(
+                initialValue = emptyList(),
+            )
+            val scope = rememberCoroutineScope()
+            val genreLikeKey = "genre:" + ArtistCreditParser.normalizeIdentity(
+                destination.genreKey.removePrefix("genre:")
+            )
+
             NavigationDestinationSurface {
                 GenrePage(
                     userLibraryMenu = userLibraryMenu,
+                    entityLiked = UserLibraryRepository.isEntityLiked(
+                        entities = likedEntities,
+                        type = LikedEntityType.GENRE,
+                        key = genreLikeKey,
+                    ),
+                    onToggleEntityLike = {
+                        scope.launch {
+                            appContainer.userLibraryRepository.toggleLikedEntity(
+                                type = LikedEntityType.GENRE,
+                                key = genreLikeKey,
+                                title = genreDetail.title.ifBlank { destination.genreKey },
+                                subtitle = destination.artistName,
+                                artworkUri = CatalogArtworkSelector.latestReleaseTrack(
+                                    genreDetail.tracks
+                                )?.uri?.toString(),
+                            )
+                        }
+                    },
                     genreKey = destination.genreKey,
                     artistName = destination.artistName,
                     genreData = genreDetail,
@@ -1301,6 +1412,47 @@ fun Navigation(appContainer: AppContainer) {
                     onBack = {
                         navigationState.goBack(destination.owner)
                     },
+                )
+            }
+        }
+
+        entry<MixDestination>(clazzContentKey = { key -> navigationContentKey(key) }) { destination ->
+            val mixDescriptor = MixDescriptor(
+                type = MixType.valueOf(destination.mixType),
+                key = destination.mixKey,
+            )
+            var mixDetail by remember {
+                mutableStateOf<MixDetail?>(null)
+            }
+            var mixLoaded by remember {
+                mutableStateOf(false)
+            }
+            LaunchedEffect(mixDescriptor) {
+                mixDetail = appContainer.mixRepository.getMixDetail(mixDescriptor)
+                mixLoaded = true
+            }
+
+            val userLibraryMenu = rememberUserLibraryMenuState(appContainer.userLibraryRepository)
+
+            NavigationDestinationSurface {
+                MixPage(
+                    mixDetail = mixDetail,
+                    isLoading = !mixLoaded,
+                    playbackController = appContainer.playbackController,
+                    mixRepository = appContainer.mixRepository,
+                    onBack = {
+                        navigationState.goBack(destination.owner)
+                    },
+                    onOpenPlaylist = { playlistId ->
+                        navigationState.navigateWithin(
+                            owner = TopLevelSection.HOME,
+                            destination = PlaylistDestination(
+                                playlistId = playlistId,
+                                owner = TopLevelSection.HOME,
+                            ),
+                        )
+                    },
+                    userLibraryMenu = userLibraryMenu,
                 )
             }
         }

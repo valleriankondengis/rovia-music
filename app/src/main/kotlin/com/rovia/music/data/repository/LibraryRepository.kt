@@ -49,5 +49,8 @@ interface LibraryRepository {
 
     suspend fun hasAvailableTracks(): Boolean
 
+    /** Resolves Room track ids to display tracks, in the given order. */
+    suspend fun getLocalAudioTracksByIds(trackIds: List<Long>): List<LocalAudioTrack>
+
     suspend fun ensureCatalogReady(forceRefresh: Boolean = false)
 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "d901a4432413ccff76de6f12d2d2fcc8",
+    "identityHash": "270c4188cb99ad3b9fa4f11fb945fe30",
     "entities": [
       {
         "tableName": "artwork_assets",
@@ -2161,6 +2161,194 @@
         }
       },
       {
+        "tableName": "mixes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mixId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mixKey` TEXT NOT NULL, `mixType` TEXT NOT NULL, `genreName` TEXT, `validDate` TEXT NOT NULL, `timeBucket` TEXT NOT NULL, `sourceFingerprint` TEXT NOT NULL, `generatedAtEpochMillis` INTEGER NOT NULL, `trackCount` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "mixId",
+            "columnName": "mixId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mixKey",
+            "columnName": "mixKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mixType",
+            "columnName": "mixType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "genreName",
+            "columnName": "genreName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "validDate",
+            "columnName": "validDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timeBucket",
+            "columnName": "timeBucket",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceFingerprint",
+            "columnName": "sourceFingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generatedAtEpochMillis",
+            "columnName": "generatedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackCount",
+            "columnName": "trackCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "mixId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_mixes_mixKey",
+            "unique": true,
+            "columnNames": [
+              "mixKey"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_mixes_mixKey` ON `${TABLE_NAME}` (`mixKey`)"
+          },
+          {
+            "name": "index_mixes_mixType_validDate_timeBucket",
+            "unique": false,
+            "columnNames": [
+              "mixType",
+              "validDate",
+              "timeBucket"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mixes_mixType_validDate_timeBucket` ON `${TABLE_NAME}` (`mixType`, `validDate`, `timeBucket`)"
+          }
+        ]
+      },
+      {
+        "tableName": "mix_tracks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`mixTrackId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mixId` INTEGER NOT NULL, `trackId` INTEGER, `sortOrder` INTEGER NOT NULL, `titleSnapshot` TEXT NOT NULL, `artistCreditSnapshot` TEXT, `albumTitleSnapshot` TEXT, `artworkSourceUriSnapshot` TEXT, FOREIGN KEY(`mixId`) REFERENCES `mixes`(`mixId`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`trackId`) REFERENCES `tracks`(`trackId`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "mixTrackId",
+            "columnName": "mixTrackId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mixId",
+            "columnName": "mixId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackId",
+            "columnName": "trackId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleSnapshot",
+            "columnName": "titleSnapshot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "artistCreditSnapshot",
+            "columnName": "artistCreditSnapshot",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "albumTitleSnapshot",
+            "columnName": "albumTitleSnapshot",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "artworkSourceUriSnapshot",
+            "columnName": "artworkSourceUriSnapshot",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "mixTrackId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_mix_tracks_mixId_sortOrder",
+            "unique": false,
+            "columnNames": [
+              "mixId",
+              "sortOrder"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mix_tracks_mixId_sortOrder` ON `${TABLE_NAME}` (`mixId`, `sortOrder`)"
+          },
+          {
+            "name": "index_mix_tracks_trackId",
+            "unique": false,
+            "columnNames": [
+              "trackId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_mix_tracks_trackId` ON `${TABLE_NAME}` (`trackId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "mixes",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "mixId"
+            ],
+            "referencedColumns": [
+              "mixId"
+            ]
+          },
+          {
+            "table": "tracks",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "trackId"
+            ],
+            "referencedColumns": [
+              "trackId"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "excluded_folders",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`path` TEXT NOT NULL, `normalizedPath` TEXT NOT NULL, `excludedAtEpochMillis` INTEGER NOT NULL, PRIMARY KEY(`path`))",
         "fields": [
@@ -2340,7 +2528,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd901a4432413ccff76de6f12d2d2fcc8')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '270c4188cb99ad3b9fa4f11fb945fe30')"
     ]
   }
 }
