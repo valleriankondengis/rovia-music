@@ -79,6 +79,15 @@ hardware volume slider (see
 [hardware volume](direct-usb/HARDWARE_VOLUME.md)). A mini player stays
 available while browsing and mirrors the full player's state.
 
+The mini player and the full player are one surface: tapping the mini
+player, or dragging it up, grows it into the full player, and dragging
+the full player down — or pressing back — collapses it back to the mini
+player. Swiping the mini player down stops playback and clears the
+queue. The player screen's own three-dot menu holds Track Info, the
+Like toggle, Add to Playlist and the sleep timer; it is separate from
+the track menu in lists, so player-only items never change the shared
+menu.
+
 ## Queue, repeat and shuffle
 
 The queue sheet lists the active queue and jumps to any item. Repeat
@@ -86,6 +95,25 @@ The queue sheet lists the active queue and jumps to any item. Repeat
 player-level state, they apply identically in every output mode, and the
 playback service preserves them when it rebuilds the player for a mode
 change.
+
+## Sleep timer
+
+The sleep timer pauses playback after a set time, keeping the queue so
+playback resumes from where it stopped. It opens from the player
+screen's three-dot menu.
+
+The sheet carries a slider from 5 to 60 minutes in 5-minute steps:
+releasing the slider starts the timer. The center of the sheet is the
+countdown — minutes and seconds, or hours, minutes and seconds for
+longer timers — and only the digits that change roll as it ticks: the
+seconds roll every second, the minutes only when the seconds run out.
+The picked duration sits small on the left above the slider. Custom
+opens a time picker instead — hour and minute fields, or the clock dial
+— for any duration up to 23 hours 59 minutes; confirming it starts the
+timer and the countdown in the center shows it. Cancel stops a running
+timer. The sheet follows the track's artwork colors on the player
+screen and uses the app colors anywhere else. The timer lives only
+while the app is running; it does not survive the app being closed.
 
 ## Lyrics
 
